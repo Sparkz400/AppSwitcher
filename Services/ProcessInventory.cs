@@ -3,7 +3,7 @@ namespace AppSwitcher.Services;
 /// <summary>Shares candidate discovery for observation only. Paths, titles and PID birth times are revalidated.</summary>
 internal sealed class ProcessInventory : IDisposable
 {
-    private sealed record Entry(DateTime ReadAt, Process[] Processes);
+    private sealed record Entry(TimeSpan ReadAt, Process[] Processes);
     private readonly Dictionary<string, Entry> _entries = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _sync = new();
     private readonly SemaphoreSlim _changed = new(0, 1);
@@ -17,7 +17,7 @@ internal sealed class ProcessInventory : IDisposable
         lock (_sync)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            var now = DateTime.UtcNow;
+            var now = Monotonic.Now;
             foreach (var stale in _entries.Where(e => now - e.Value.ReadAt > TimeSpan.FromMinutes(1)).Select(e => e.Key).ToArray())
                 Remove(stale);
             if (!_entries.TryGetValue(name, out var entry) || now - entry.ReadAt >= TimeSpan.FromSeconds(1))

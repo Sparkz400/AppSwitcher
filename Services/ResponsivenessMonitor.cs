@@ -7,7 +7,7 @@ internal sealed class ResponsivenessMonitor
 {
     private readonly SemaphoreSlim _slots = new(4, 4);
     private readonly ConcurrentDictionary<string, Task> _pending = new();
-    private readonly ConcurrentDictionary<string, DateTime> _last = new();
+    private readonly ConcurrentDictionary<string, TimeSpan> _last = new();
     private readonly ConcurrentDictionary<string, bool> _values = new();
     private readonly object _sync = new();
 
@@ -18,8 +18,8 @@ internal sealed class ResponsivenessMonitor
             // Multiple entries can refer to one process; share the last completed probe with every observer.
             if (_values.TryGetValue(key, out var observed)) publish(observed);
             if (_pending.TryGetValue(key, out var previous) && !previous.IsCompleted) return;
-            if (_last.TryGetValue(key, out var last) && DateTime.UtcNow - last < interval) return;
-            _last[key] = DateTime.UtcNow;
+            if (_last.TryGetValue(key, out var last) && Monotonic.Now - last < interval) return;
+            _last[key] = Monotonic.Now;
             _pending[key] = Task.Run(async () =>
             {
                 var acquired = false;

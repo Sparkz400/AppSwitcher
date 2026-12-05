@@ -73,9 +73,10 @@ public class SecurityService
 
     /// <summary>
     /// Determines the access level for the given PIN against stored hashes.
-    /// Checks admin first, then operator.
+    /// Checks admin first, then operator. A PIN below <paramref name="minimumLevel"/> counts as a failed attempt,
+    /// so an operator cannot reset the retry delay between guesses at the admin PIN.
     /// </summary>
-    public AccessLevel GetAccessLevel(string password, string adminHash, string operatorHash)
+    public AccessLevel GetAccessLevel(string password, string adminHash, string operatorHash, AccessLevel minimumLevel = AccessLevel.Operator)
     {
         if (RetryAfter > TimeSpan.Zero) return AccessLevel.None;
         var access = AccessLevel.None;
@@ -83,7 +84,7 @@ public class SecurityService
             access = AccessLevel.Admin;
         else if (!string.IsNullOrEmpty(operatorHash) && VerifyPassword(password, operatorHash))
             access = AccessLevel.Operator;
-        if (access != AccessLevel.None)
+        if (access != AccessLevel.None && access >= minimumLevel)
         {
             _failedAttempts = 0;
             _retryDelay = TimeSpan.Zero;

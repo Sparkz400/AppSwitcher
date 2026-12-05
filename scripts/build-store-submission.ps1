@@ -1,4 +1,4 @@
-#requires -Version 7.0
+#requires -Version 7.4
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$OutputPath)
 $ErrorActionPreference = 'Stop'
@@ -10,7 +10,7 @@ New-Item -ItemType Directory -Path $output -Force | Out-Null
 $build = Join-Path $output 'source'
 node (Join-Path $PSScriptRoot 'build-browser-extension.mjs') $build | Out-Host
 Remove-Item -LiteralPath (Join-Path $build 'extension-ids.json')
-$version = '1.1.1'
+$version = '1.2.1'
 Copy-Item -LiteralPath (Join-Path $repoPath 'docs/store/assets') -Destination $output -Recurse
 Get-ChildItem -LiteralPath (Join-Path $repoPath 'docs/store') -File | Copy-Item -Destination $output
 Copy-Item -LiteralPath (Join-Path $repoPath 'LICENSE') -Destination $output
@@ -18,7 +18,7 @@ foreach ($browser in @('chromium', 'firefox')) {
     $directory = Join-Path $build $browser
     $manifestPath = Join-Path $directory 'manifest.json'
     $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
-    if ($manifest.version -ne '1.1.0') { throw 'Review and increment the store submission version after an offline extension version change.' }
+    if ($manifest.version -ne '1.2.0') { throw 'Review and increment the store submission version after an offline extension version change.' }
     $manifest.version = $version
     $icons = @{}
     foreach ($size in @(16,32,48,128)) {

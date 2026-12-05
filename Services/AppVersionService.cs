@@ -50,7 +50,7 @@ public class AppVersionService : IDisposable
 
                     try
                     {
-                        var resolved = ResolveExecutablePath(app.Path);
+                        var resolved = ProcessHelper.ResolveExistingExecutable(app.Path);
                         if (resolved == null || !File.Exists(resolved)) continue;
 
                         var info = new FileInfo(resolved);
@@ -83,7 +83,7 @@ public class AppVersionService : IDisposable
         if (string.IsNullOrWhiteSpace(path)) return;
         try
         {
-            var resolved = ResolveExecutablePath(path);
+            var resolved = ProcessHelper.ResolveExistingExecutable(path);
             if (resolved == null || !File.Exists(resolved)) return;
             var info = new FileInfo(resolved);
             _snapshots[path.ToLowerInvariant()] = new FileSnapshot(info.LastWriteTimeUtc, info.Length);
@@ -92,30 +92,6 @@ public class AppVersionService : IDisposable
         {
             _logger.LogDebug(ex, "Failed to snapshot {Path}", path);
         }
-    }
-
-    private static string? ResolveExecutablePath(string configuredPath)
-    {
-        if (Path.IsPathRooted(configuredPath) && File.Exists(configuredPath))
-            return Path.GetFullPath(configuredPath);
-        if (File.Exists(configuredPath))
-            return Path.GetFullPath(configuredPath);
-
-        var fileName = Path.HasExtension(configuredPath) ? configuredPath : $"{configuredPath}.exe";
-        var pathEntries = Environment.GetEnvironmentVariable("PATH")?
-            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
-        if (pathEntries == null) return null;
-        foreach (var dir in pathEntries)
-        {
-            try
-            {
-                var candidate = Path.Combine(dir, fileName);
-                if (File.Exists(candidate)) return candidate;
-            }
-            catch { }
-        }
-        return null;
     }
 
     public void Dispose()

@@ -42,6 +42,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private AppItem[] _appsSnapshot = [];
     private bool _isChecking;
     private bool _suppressSettingsNotifications;
+    // True while Undo, Discard, import or restore copies saved values onto the live objects.
+    internal bool IsRestoringConfig => _suppressSettingsNotifications;
     private bool _isShuttingDown;
     private int _shutdownState;
     private AppSettings? _observedSettings;
@@ -369,7 +371,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    private async Task ApplyHotReloadedConfigAsync(ConfigRoot config)
+    internal async Task ApplyHotReloadedConfigAsync(ConfigRoot config)
     {
         try
         {
@@ -403,6 +405,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
             if (diff.TouchesProtectedSettings)
             {
                 RecordAudit("ConfigChanged", CreateExternalAuditActor(), "Denied", "Configuration", diff.BuildDetails());
+                // Put the last saved file back; otherwise the refused edit would simply load at the next start.
+                await _configService.SaveAsync(CloneConfigRoot(_persistedConfigSnapshot ?? oldConfig), createBackup: false);
                 _notificationService.Show(LocalizationService.T("Msg_ConfigHotReloadProtected"), NotificationType.Error);
                 _logger.LogWarning("Rejected hot-reloaded configuration because it changes PINs, kiosk mode, operator scope or hooks");
                 return;
@@ -811,7 +815,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         bool SuppressGenericConfigAudit = false,
         IReadOnlyCollection<string>? SuppressedChangeKeys = null);
 
-    public async Task SaveConfigAsync(ConfigSaveAuditOptions? auditOptions = null)
+    public async Task SaveConfigAsync(ConfigSaveAuditOptions? auditOptions = null, bool createBackup = true)
     {
         try
         {
@@ -823,7 +827,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             var root = CloneConfigRoot(BuildCurrentConfigRoot());
             EnsureConfigCanBeApplied(root, notifyFailure: true);
             var diff = BuildPersistedConfigDiff(root);
-            await _configService.SaveAsync(root);
+            await _configService.SaveAsync(root, createBackup);
             RecordConfigSaveAudit(root, diff, auditOptions);
             MarkConfigAsPersisted(root);
             _pendingConfigAuditSuppressionKeys.Clear();
@@ -852,7 +856,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         try
         {
-            await SaveConfigAsync(auditOptions);
+            await SaveConfigAsync(auditOptions, createBackup: false);
         }
         catch (Exception ex)
         {

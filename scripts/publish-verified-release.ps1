@@ -1,4 +1,4 @@
-#requires -Version 7.0
+#requires -Version 7.4
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidatePattern('^v\d+\.\d+\.\d+(-(beta|rc)\.\d+)?$')][string]$Tag,
@@ -31,6 +31,13 @@ foreach ($file in $assets) {
 if ($release.draft) {
     gh release edit $Tag --repo $Repository --draft=false $latestFlag --notes-file $NotesPath
     $release = gh api "repos/$Repository/releases/$releaseId" | ConvertFrom-Json
+    if (-not $release.draft -and -not $release.immutable) {
+        # Immutability is fixed at publication. Reading the repository setting first needs admin rights the workflow token lacks,
+        # so take a mutable release back at once; once immutable releases are enabled, recovery publishes the draft again.
+        try { gh release edit $Tag --repo $Repository --draft=true }
+        catch { throw 'Published release is not immutable and could not be returned to draft; unpublish it by hand.' }
+        throw 'Immutable releases are not enabled for this repository; the release was returned to draft. Enable them, then rerun the release workflow to recover.'
+    }
 } elseif (-not $Resume) {
     throw 'An existing publication requires verification-only recovery.'
 }

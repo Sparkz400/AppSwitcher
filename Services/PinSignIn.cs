@@ -27,7 +27,7 @@ internal sealed class PinSignIn(SecurityService security)
             return new(AccessLevel.None, security.AuthenticationFailureMessage, NotificationType.Error);
         if (promptPin(false) is not { } pin) return Cancelled;
 
-        var level = security.GetAccessLevel(pin, settings.AdminPasswordHash, settings.OperatorPasswordHash);
+        var level = security.GetAccessLevel(pin, settings.AdminPasswordHash, settings.OperatorPasswordHash, minimumLevel);
         if (level == AccessLevel.None || level < minimumLevel)
             return new(AccessLevel.None, security.AuthenticationFailureMessage, NotificationType.Error, Denied: true);
 

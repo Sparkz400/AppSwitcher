@@ -51,6 +51,8 @@ Name: "{autoprograms}\AppSwitcher guide"; Filename: "{app}\README.md"
 [CustomMessages]
 en.HostInUse=AppSwitcher or its browser connection is still in use, or its files are not writable. Close AppSwitcher and the paired browser profiles, then retry. Setup will not close applications for you.
 de.HostInUse=AppSwitcher oder seine Browser-Verbindung wird noch verwendet, oder die Dateien sind nicht beschreibbar. Schließen Sie AppSwitcher und die gekoppelten Browser-Profile und versuchen Sie es erneut. Die Installation schließt keine Anwendungen automatisch.
+en.KioskRemoveFailed=Uninstall stopped: AppSwitcher could not remove the Windows Keyboard Filter rules it enabled for kiosk mode, because administrator approval was declined or the removal failed. Run uninstall again and approve the prompt, or turn kiosk mode off in AppSwitcher first.
+de.KioskRemoveFailed=Deinstallation abgebrochen: AppSwitcher konnte die für den Kioskmodus aktivierten Windows-Tastaturfilterregeln nicht entfernen, weil die Administratorbestätigung abgelehnt wurde oder das Entfernen fehlgeschlagen ist. Starten Sie die Deinstallation erneut und bestätigen Sie die Abfrage, oder schalten Sie zuerst den Kioskmodus in AppSwitcher aus.
 
 [Code]
 function CreateFile(FileName: String; DesiredAccess, ShareMode: Cardinal; Security: NativeUInt;
@@ -83,22 +85,46 @@ function InitializeUninstall: Boolean;
 var
   NeedsRestart: Boolean;
   Error: String;
+  ResultCode: Integer;
 begin
   NeedsRestart := False;
   Error := PrepareToInstall(NeedsRestart);
   Result := Error = '';
+  { Undo the Keyboard Filter rules AppSwitcher enabled while its helper still exists: once the files are gone, nothing could undo them.
+    The state file exists only if it enabled any. A declined prompt or a failed removal stops the uninstall. }
+  if Result and FileExists(ExpandConstant('{commonappdata}\AppSwitcher\kiosk-machine-state.json')) then
+    if not ShellExec('runas', ExpandConstant('{app}\app\AppSwitcher.exe'),
+      '--kiosk-machine remove --result-file "' + ExpandConstant('{tmp}\kiosk-remove.json') + '"',
+      '', SW_HIDE, ewWaitUntilTerminated, ResultCode) or (ResultCode <> 0) then
+    begin
+      Error := CustomMessage('KioskRemoveFailed');
+      Result := False;
+    end;
   if not Result then SuppressibleMsgBox(Error, mbError, MB_OK, IDOK);
 end;
 
-{ Done here instead of [UninstallRun]: Check functions there are evaluated at install time, not at uninstall. }
-procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+{ Browsers start a registered native host every few seconds; remove only a registration that points at our host folder. }
+procedure RemoveBrowserHostRegistration(Browser: String);
 var
-  ResultCode: Integer;
+  Key, Manifest, Folder: String;
 begin
-  { Undo the Keyboard Filter rules AppSwitcher enabled; the state file exists only if it enabled any. }
-  if (CurUninstallStep = usUninstall) and
-     FileExists(ExpandConstant('{commonappdata}\AppSwitcher\kiosk-machine-state.json')) then
-    ShellExec('runas', ExpandConstant('{app}\app\AppSwitcher.exe'),
-      '--kiosk-machine remove --result-file "' + ExpandConstant('{tmp}\kiosk-remove.json') + '"',
-      '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Key := 'Software\' + Browser + '\NativeMessagingHosts\com.appswitcher.browser';
+  Folder := ExpandConstant('{localappdata}\Programs\AppSwitcherBrowserSetup\');
+  if RegQueryStringValue(HKCU, Key, '', Manifest) and
+     (CompareText(Copy(Manifest, 1, Length(Folder)), Folder) = 0) then
+    RegDeleteKeyIncludingSubkeys(HKCU, Key);
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+#if ProductId == "Sparkz400.AppSwitcher"
+  { Only the real product owns the per-user browser setup; isolated verification installs leave it alone. }
+  if CurUninstallStep = usUninstall then
+  begin
+    RemoveBrowserHostRegistration('Google\Chrome');
+    RemoveBrowserHostRegistration('Microsoft\Edge');
+    RemoveBrowserHostRegistration('Mozilla');
+    DelTree(ExpandConstant('{localappdata}\Programs\AppSwitcherBrowserSetup'), True, True, True);
+  end;
+#endif
 end;

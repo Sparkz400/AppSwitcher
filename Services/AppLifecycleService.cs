@@ -69,6 +69,9 @@ internal sealed class AppHookExecutionException : AppLifecycleException
     public string Reason { get; }
 }
 
+internal sealed class AppStoppedBeforeReadyException(AppItem app)
+    : AppLifecycleException(LocalizationService.T("Readiness_Stopped", app.Name));
+
 internal sealed class AppStopFailedException : AppLifecycleException
 {
     public AppStopFailedException(AppItem app, string reason, Exception? innerException = null)
@@ -188,7 +191,8 @@ internal sealed class ProcessHookRunner : IAppHookRunner
             || extension.Equals(".bat", StringComparison.OrdinalIgnoreCase))
         {
             startInfo.FileName = "cmd.exe";
-            startInfo.Arguments = $"/c {QuoteArgument(resolvedHookPath ?? configuredHookPath)} {hook.Args}".Trim();
+            // /s keeps cmd from stripping the first and last quote of a line that holds more than two.
+            startInfo.Arguments = $"/d /s /c \"{QuoteArgument(resolvedHookPath ?? configuredHookPath)} {hook.Args}\"";
             return startInfo;
         }
 
@@ -278,6 +282,8 @@ internal sealed class AppLifecycleService : IAppLifecycleService
     private readonly NotificationService _notifications;
     private readonly ILogger<AppLifecycleService> _logger;
     private readonly BoundedOperationGates _appLocks = new();
+    // Cancelled by a stop, so a launch still waiting for readiness ends at once instead of polling a stopped app.
+    private readonly ConcurrentDictionary<string, CancellationTokenSource> _stopSignals = new(StringComparer.Ordinal);
 
     public AppLifecycleService(
         ProcessHelper processHelper,
@@ -297,7 +303,9 @@ internal sealed class AppLifecycleService : IAppLifecycleService
     {
         ArgumentNullException.ThrowIfNull(app);
 
+        var focusDenied = false;
         var gate = await _appLocks.EnterAsync(app.ProcessTarget.Key, ct);
+        var stopped = _stopSignals.GetOrAdd(app.ProcessTarget.Key, _ => new CancellationTokenSource()).Token;
         try
         {
             if (app.IsWebsite)
@@ -306,28 +314,33 @@ internal sealed class AppLifecycleService : IAppLifecycleService
                     () => RunPreHookAsync(app, AppLifecycleHookStage.PreLaunch, ct), ct);
                 if (result.StartedNewProcess)
                     await RunPostHookBestEffortAsync(app, AppLifecycleHookStage.PostLaunch, ct);
-                await WaitForReadinessAsync(app, ct);
-                if (!result.FocusSucceeded) throw BrowserBridgeService.Failure("FocusDenied");
-                return;
+                focusDenied = !result.FocusSucceeded;
             }
-            if (_processHelper.IsAppRunning(app.ProcessTarget))
-            {
+            else if (_processHelper.IsAppRunning(app.ProcessTarget))
                 await _processHelper.StartAppAsync(app, ct);
-                await WaitForReadinessAsync(app, ct);
-                return;
+            else
+            {
+                await RunPreHookAsync(app, AppLifecycleHookStage.PreLaunch, ct);
+                var launchResult = await _processHelper.StartAppAsync(app, ct);
+                if (launchResult.StartedNewProcess)
+                    await RunPostHookBestEffortAsync(app, AppLifecycleHookStage.PostLaunch, ct);
             }
-
-            await RunPreHookAsync(app, AppLifecycleHookStage.PreLaunch, ct);
-
-            var launchResult = await _processHelper.StartAppAsync(app, ct);
-            if (launchResult.StartedNewProcess)
-                await RunPostHookBestEffortAsync(app, AppLifecycleHookStage.PostLaunch, ct);
-            await WaitForReadinessAsync(app, ct);
         }
         finally
         {
             gate.Release();
         }
+
+        // Readiness only observes; waiting outside the gate lets Stop and Kill act on an app that never becomes ready.
+        using (var readiness = CancellationTokenSource.CreateLinkedTokenSource(ct, stopped))
+        {
+            try { await WaitForReadinessAsync(app, readiness.Token); }
+            catch (OperationCanceledException) when (stopped.IsCancellationRequested && !ct.IsCancellationRequested)
+            {
+                throw new AppStoppedBeforeReadyException(app);
+            }
+        }
+        if (focusDenied) throw BrowserBridgeService.Failure("FocusDenied");
     }
 
     private async Task WaitForReadinessAsync(AppItem app, CancellationToken ct)
@@ -343,6 +356,8 @@ internal sealed class AppLifecycleService : IAppLifecycleService
         ArgumentNullException.ThrowIfNull(app);
 
         var gate = await _appLocks.EnterAsync(app.ProcessTarget.Key, ct);
+        // Not disposed: a launch may still link to it, and it holds no timer.
+        if (_stopSignals.TryRemove(app.ProcessTarget.Key, out var stopSignal)) stopSignal.Cancel();
         try
         {
             if (app.IsWebsite)
@@ -412,8 +427,8 @@ internal sealed class AppLifecycleService : IAppLifecycleService
 
     private static async Task WaitUntilAsync(Func<bool> condition, TimeSpan timeout, CancellationToken ct)
     {
-        var deadline = DateTime.UtcNow + timeout;
-        while (DateTime.UtcNow < deadline)
+        var deadline = Monotonic.Now + timeout;
+        while (Monotonic.Now < deadline)
         {
             ct.ThrowIfCancellationRequested();
             if (condition())
