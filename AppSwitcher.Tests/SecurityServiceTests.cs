@@ -87,6 +87,26 @@ public class SecurityServiceTests
         Assert.Equal(TimeSpan.Zero, service.RetryAfter);
     }
 
+    [Fact]
+    public void OperatorPinDoesNotResetTheDelayForAdminGuesses()
+    {
+        var clock = new ManualClock();
+        var service = new SecurityService(clock);
+        var admin = service.HashPassword("1234");
+        var @operator = service.HashPassword("5678");
+        for (var round = 0; round < 3; round++)
+        {
+            clock.Advance(service.RetryAfter);
+            Assert.Equal(AccessLevel.None, service.GetAccessLevel("0000", admin, @operator, AccessLevel.Admin));
+            clock.Advance(service.RetryAfter);
+            Assert.Equal(AccessLevel.Operator, service.GetAccessLevel("5678", admin, @operator, AccessLevel.Admin));
+        }
+        Assert.True(service.RetryAfter > TimeSpan.Zero);
+        clock.Advance(service.RetryAfter);
+        Assert.Equal(AccessLevel.Operator, service.GetAccessLevel("5678", admin, @operator));
+        Assert.Equal(TimeSpan.Zero, service.RetryAfter);
+    }
+
     private sealed class ManualClock : TimeProvider
     {
         private long _timestamp;

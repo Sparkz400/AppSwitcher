@@ -19,6 +19,24 @@ public class AppLifecycleServiceTests
     }
 
     [Fact]
+    public async Task Kill_Is_Not_Held_Up_By_A_Launch_Waiting_For_Readiness()
+    {
+        var helper = new TestProcessHelper();
+        var service = CreateService(helper, new TestHookRunner());
+        var app = CreateApp(); app.Readiness = ReadinessMode.Window; app.ReadinessTimeoutSeconds = 600;
+        using var cancel = new CancellationTokenSource();
+        var launch = service.LaunchAsync(app, cancel.Token);
+        var kill = service.StopAsync(app, AppStopMode.ForceKill);
+        Assert.Same(kill, await Task.WhenAny(kill, Task.Delay(TimeSpan.FromSeconds(10))));
+        await kill;
+        Assert.Equal(1, helper.KillCalls);
+        // The stopped launch ends at once, not after the 600-second readiness timeout.
+        Assert.Same(launch, await Task.WhenAny(launch, Task.Delay(TimeSpan.FromSeconds(10))));
+        await Assert.ThrowsAsync<AppStoppedBeforeReadyException>(() => launch);
+        Assert.False(cancel.IsCancellationRequested);
+    }
+
+    [Fact]
     public async Task Website_Force_Stop_Closes_Only_The_Managed_Tab()
     {
         var helper = new TestProcessHelper { IsRunningNow = true };

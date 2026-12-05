@@ -28,7 +28,7 @@ Version **1.2.0** uses unsigned Windows distribution. Its [publication decision 
 1. Download the `win-x64-…-setup.exe` or complete portable ZIP and its adjacent checksum from [Releases](https://github.com/Sparkz400/AppSwitcher/releases). Windows packages are unsigned, including stable releases; follow the [download verification instructions](docs/INSTALLATION.md).
 2. Install as the intended Windows user, or extract the complete ZIP and open `app\AppSwitcher.exe`. The .NET runtime is included; no SDK or internet connection is needed on the target PC for installation.
 3. Choose an administrator PIN and follow **Settings → Setup checklist**. Add an application, use **Add from an open window**, or import a [safe starter example](examples/README.md).
-4. For websites, follow [browser setup](docs/BROWSER_INTEGRATION.md) and select the connected profile. The offline package includes unpacked Chrome/Edge extensions and the Mozilla-signed Firefox 1.1.0 extension. Browser session restoration must also be enabled in the chosen profile.
+4. For websites, follow [browser setup](docs/BROWSER_INTEGRATION.md) and select the connected profile. The offline package includes unpacked Chrome/Edge extensions and the Mozilla-signed Firefox 1.2.0 extension. Browser session restoration must also be enabled in the chosen profile.
 
 The installer does not launch applications, enable kiosk or install browser extensions automatically. Once you start AppSwitcher, your saved automatic-launch/kiosk settings apply. Back up existing configuration before an update; keep the previous release for rollback.
 
@@ -40,7 +40,7 @@ This is a community project with no guaranteed support response time. See [Suppo
 
 ## Build and verify
 
-On Windows, install PowerShell 7, Node.js 24 and the .NET SDK pinned in `global.json`:
+On Windows, install PowerShell 7.4 or later, Node.js 24 and the .NET SDK pinned in `global.json`:
 
 ```powershell
 ./scripts/verify.ps1

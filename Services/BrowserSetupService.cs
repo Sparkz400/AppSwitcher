@@ -171,29 +171,11 @@ internal sealed class BrowserSetupService : IBrowserSetupService
         }
         return ids.ToArray();
     }
+    // HKCU\Software has a single view for 32- and 64-bit browsers, so one write registers the host for both.
     private static void Register(BrowserKind browser, string manifest)
     {
-        var previous = new List<(RegistryView View, object? Value)>();
-        try
-        {
-            foreach (var view in new[] { RegistryView.Registry32, RegistryView.Registry64 }.Distinct())
-            {
-                using var root = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, view);
-                using var key = root.CreateSubKey(RegistryPath(browser));
-                previous.Add((view, key.GetValue(null)));
-                key.SetValue("", manifest, RegistryValueKind.String);
-            }
-        }
-        catch
-        {
-            foreach (var (view, old) in previous.AsEnumerable().Reverse())
-            {
-                using var root = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, view);
-                using var key = root.CreateSubKey(RegistryPath(browser));
-                if (old is string value) key.SetValue("", value); else key.DeleteValue("", false);
-            }
-            throw;
-        }
+        using var key = Registry.CurrentUser.CreateSubKey(RegistryPath(browser));
+        key.SetValue("", manifest, RegistryValueKind.String);
     }
 
     public void Open(BrowserKind browser, string target)

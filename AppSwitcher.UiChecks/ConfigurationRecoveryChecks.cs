@@ -19,7 +19,9 @@ internal static partial class Program
         var app = new App();
         app.InitializeComponent();
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
-        var attempts = 0;
+        PasswordDialog? lastPin = null;
+        var pinDialogs = 0;
+        var wrongPinAccepted = false;
         var reviewed = false;
         var authenticated = false;
         var confirmed = false;
@@ -34,7 +36,7 @@ internal static partial class Program
                 timer.Stop();
                 File.WriteAllText(Path.Combine(directory, "recovery-result.json"), JsonSerializer.Serialize(new
                 {
-                    restored = true, authenticated, confirmed,
+                    restored = true, authenticated, confirmed, wrongPinRejected = pinDialogs == 2 && !wrongPinAccepted,
                     launcherOpened = app.Windows.OfType<MainWindow>().Any(),
                     preserved = Directory.GetFiles(Path.Combine(directory, "recovery")).Length
                 }));
@@ -43,15 +45,19 @@ internal static partial class Program
             }
             if (app.Windows.OfType<PasswordDialog>().FirstOrDefault() is { } pin)
             {
-                if (attempts++ > 0) return;
-                // Exercise the actual PIN control using its keypad and confirmation handlers.
-                foreach (var digit in new[] { "1", "2", "3", "4" })
-                    Invoke(Descendants<Button>(pin).Single(button => Equals(button.Content, digit)));
+                if (ReferenceEquals(pin, lastPin)) return;
+                lastPin = pin;
+                // Exercise the actual PIN control using its keypad: a wrong PIN first (no delay yet), then the right one.
+                var wrong = ++pinDialogs == 1;
+                foreach (var digit in wrong ? "9999" : "1234")
+                    Invoke(Descendants<Button>(pin).Single(button => Equals(button.Content, digit.ToString())));
                 Invoke(Descendants<Button>(pin).Single(button => button.IsDefault));
-                authenticated = true;
+                if (wrong) reviewed = false; // choose Restore again after the rejection
+                else authenticated = true;
             }
             else if (app.Windows.OfType<ConfirmationDialog>().FirstOrDefault() is { } confirmation)
             {
+                wrongPinAccepted |= !authenticated;
                 confirmed = true;
                 Invoke((Button)confirmation.FindName("ConfirmButton"));
             }
@@ -87,13 +93,14 @@ internal static partial class Program
             using var result = JsonDocument.Parse(receipt);
             var root = result.RootElement;
             if (!root.GetProperty("restored").GetBoolean() || !root.GetProperty("authenticated").GetBoolean()
-                || !root.GetProperty("confirmed").GetBoolean() || root.GetProperty("launcherOpened").GetBoolean()
+                || !root.GetProperty("confirmed").GetBoolean() || !root.GetProperty("wrongPinRejected").GetBoolean()
+                || root.GetProperty("launcherOpened").GetBoolean()
                 || root.GetProperty("preserved").GetInt32() != 1) throw new InvalidOperationException("Incomplete recovery flow.");
             var original = Directory.GetFiles(Path.Combine(directory, "recovery")).Single();
             if (await File.ReadAllTextAsync(original) != "broken original") throw new InvalidOperationException("Failed configuration was not preserved.");
             Directory.CreateDirectory(Output);
             await File.WriteAllTextAsync(Path.Combine(Output, "recovery-process.json"), receipt);
-            Console.WriteLine("Native startup recovery passed: authenticated backup, explicit confirmation, original preserved, no launcher opened.");
+            Console.WriteLine("Native startup recovery passed: wrong PIN rejected, authenticated backup, explicit confirmation, original preserved, no launcher opened.");
             passed = true;
             return 0;
         }

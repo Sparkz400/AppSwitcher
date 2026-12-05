@@ -65,17 +65,6 @@ public class ConfigDiffService
         _logger = logger;
     }
 
-    /// <summary>
-    /// Computes and logs differences between old and new config.
-    /// Returns a summary string for notification display.
-    /// </summary>
-    public string ComputeAndLog(ConfigRoot oldConfig, ConfigRoot newConfig)
-    {
-        var result = Compute(oldConfig, newConfig);
-        Log(result);
-        return result.BuildSummary();
-    }
-
     public ConfigDiffResult Compute(ConfigRoot oldConfig, ConfigRoot newConfig)
     {
         ArgumentNullException.ThrowIfNull(oldConfig);

@@ -31,7 +31,7 @@ The automated installer check exercises a complete real payload, a changed candi
 
 ## Uninstall
 
-Close AppSwitcher and paired browsers. If the browser bridge was installed, use the documented bridge removal procedure in [Browser integration](BROWSER_INTEGRATION.md) and remove the extension from the relevant profiles. Then use Windows **Installed apps → AppSwitcher → Uninstall**. AppSwitcher and bridge file locks also block uninstall. The uninstaller removes only installed files and shortcuts, and keeps user data and user-created files. It does not disable Windows kiosk policy; restore the site's normal shell and exit policy using the kiosk maintenance workflow before removing a kiosk deployment.
+Close AppSwitcher and paired browsers. Then use Windows **Installed apps → AppSwitcher → Uninstall**. AppSwitcher and bridge file locks also block uninstall. If AppSwitcher enabled Windows Keyboard Filter rules for kiosk mode, uninstall first asks for administrator approval to remove them; if that is declined or fails, uninstall stops and changes nothing. The uninstaller also removes the browser bridge registrations that point to its setup folder, and that folder; remove the extension from the relevant browser profiles yourself (see [Browser integration](BROWSER_INTEGRATION.md)). Otherwise it removes only installed files and shortcuts, and keeps user data and user-created files. It does not disable Windows kiosk policy; restore the site's normal shell and exit policy using the kiosk maintenance workflow before removing a kiosk deployment.
 
 ## Reproduce installer checks
 

@@ -31,4 +31,17 @@ public class ProcessHelperWindowMatchingTests
 
         Assert.False(ProcessHelper.MatchesWindowSnapshot(snapshot, target));
     }
+
+    [Fact]
+    public void Matching_Ignores_Copies_Running_In_Another_Windows_Session()
+    {
+        // Windows runs one csrss.exe per session, so session 0 always holds a copy that is not ours.
+        var current = System.Diagnostics.Process.GetCurrentProcess().SessionId;
+        var all = System.Diagnostics.Process.GetProcessesByName("csrss");
+        Assert.Contains(all, process => process.SessionId != current);
+        using var helper = new ProcessHelper(Microsoft.Extensions.Logging.Abstractions.NullLogger<ProcessHelper>.Instance);
+        var matches = helper.GetMatchingProcesses(new AppProcessTarget(Path.Combine(Environment.SystemDirectory, "csrss.exe")));
+        // Without the session filter the copies are ambiguous and none would be returned.
+        Assert.Equal(current, Assert.Single(matches).SessionId);
+    }
 }
