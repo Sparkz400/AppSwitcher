@@ -5,10 +5,11 @@ internal static class WorkspacePlanner
     internal static IReadOnlyList<AppItem> Resolve(ScreenLayout layout, IReadOnlyList<AppItem> apps)
     {
         var selected = new HashSet<AppItem>();
-        foreach (var id in layout.AppIds)
+        // Empty references (only from a hand-edited or damaged file) name nothing; the editor cannot show or repair them, so skip them.
+        foreach (var id in layout.AppIds.Where(id => !string.IsNullOrEmpty(id)))
             selected.Add(apps.SingleOrDefault(a => a.AppId == id)
                 ?? throw new InvalidOperationException(LocalizationService.T("Workspace_Missing")));
-        foreach (var position in layout.Positions)
+        foreach (var position in layout.Positions.Where(p => !string.IsNullOrEmpty(p.AppId) || !string.IsNullOrEmpty(p.AppName)))
             selected.Add(apps.SingleOrDefault(a => !string.IsNullOrEmpty(position.AppId)
                 ? a.AppId == position.AppId : string.Equals(a.Name, position.AppName, StringComparison.OrdinalIgnoreCase))
                 ?? throw new InvalidOperationException(LocalizationService.T("Workspace_Missing")));
@@ -167,7 +168,7 @@ internal static class WorkspaceEditor
 
     private static bool Matches(WindowPosition position, string reference) => Reference(position).Equals(reference, StringComparison.OrdinalIgnoreCase);
 
-    private static bool Covers(WindowPosition position, string appId, string appName) => Matches(position, appId)
+    internal static bool Covers(WindowPosition position, string appId, string appName) => Matches(position, appId)
         || string.IsNullOrEmpty(position.AppId) && position.AppName.Equals(appName, StringComparison.OrdinalIgnoreCase);
 
     private static bool Belongs(WindowPosition position, WorkspaceMember member) => member.ResolvedKey == null

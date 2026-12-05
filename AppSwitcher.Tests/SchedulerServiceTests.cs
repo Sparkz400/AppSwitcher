@@ -22,6 +22,24 @@ public class SchedulerServiceTests
         await first;
     }
     [Fact]
+    public async Task A_Failed_Scheduled_Operation_Is_Shown_Even_When_It_Is_Not_A_Lifecycle_Error()
+    {
+        var notifications = new RecordingNotifications();
+        using var scheduler = CreateScheduler(notifications);
+        await scheduler.TrackOperationAsync("restart_worker", _ => throw new System.ComponentModel.Win32Exception(2), default, "Worker");
+        Assert.Single(notifications.Errors);
+    }
+
+    private sealed class RecordingNotifications : NotificationService
+    {
+        public List<string> Errors { get; } = [];
+        public override void Show(string message, NotificationType type = NotificationType.Info)
+        {
+            if (type == NotificationType.Error) Errors.Add(message);
+        }
+    }
+
+    [Fact]
     public async Task StopAsync_Cancels_Tracked_Pending_Operations()
     {
         var scheduler = CreateScheduler();
@@ -98,23 +116,17 @@ public class SchedulerServiceTests
         Assert.Equal(expected, success);
     }
 
-    private static SchedulerService CreateScheduler() =>
-        CreateSchedulerCore();
+    private static SchedulerService CreateScheduler(NotificationService? notifications = null) =>
+        CreateSchedulerCore(notifications);
 
-    private static SchedulerService CreateSchedulerCore()
+    private static SchedulerService CreateSchedulerCore(NotificationService? notifications)
     {
         var lifecycleService = new TestAppLifecycleService();
         return new SchedulerService(
             NullLogger<SchedulerService>.Instance,
             new ProcessHelper(NullLogger<ProcessHelper>.Instance),
             lifecycleService,
-            new WatchdogService(
-                NullLogger<WatchdogService>.Instance,
-                new ProcessHelper(NullLogger<ProcessHelper>.Instance),
-                lifecycleService,
-                new NotificationService(),
-                new CrashHistoryService(NullLogger<CrashHistoryService>.Instance)),
-            new NotificationService());
+            notifications ?? new NotificationService());
     }
 
     private sealed class TestAppLifecycleService : IAppLifecycleService

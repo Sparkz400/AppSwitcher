@@ -6,7 +6,7 @@ Read the [code of conduct](CODE_OF_CONDUCT.md). The [roadmap](ROADMAP.md) links 
 
 ## Build on Windows
 
-Install Git, PowerShell 7, the SDK specified by `global.json` and Node.js 24. From a clean checkout:
+Install Git, PowerShell 7.4 or later, the SDK specified by `global.json` and Node.js 24. From a clean checkout:
 
 ```powershell
 ./scripts/verify.ps1

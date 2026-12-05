@@ -14,7 +14,7 @@ public class OperationsTests
         using var helper = new RunningHelper(); var lifecycle = new WaitingLifecycle();
         using var watchdog = new WatchdogService(NullLogger<WatchdogService>.Instance, helper, lifecycle,
             new NotificationService(), new CrashHistoryService(NullLogger<CrashHistoryService>.Instance));
-        using var scheduler = new SchedulerService(NullLogger<SchedulerService>.Instance, helper, lifecycle, watchdog, new NotificationService());
+        using var scheduler = new SchedulerService(NullLogger<SchedulerService>.Instance, helper, lifecycle, new NotificationService());
         using var shutdown = new CancellationTokenSource();
         var app = new AppItem { Name = "Worker", Path = "fake.exe", ScheduleRestartTime = DateTime.Now.ToString("HH:mm") };
         await scheduler.CheckSchedulesAsync(() => [app], shutdown.Token);
@@ -34,13 +34,11 @@ public class OperationsTests
         var lifecycle = new CountingLifecycle();
         using var watchdog = new WatchdogService(NullLogger<WatchdogService>.Instance, helper, lifecycle,
             new NotificationService(), new CrashHistoryService(NullLogger<CrashHistoryService>.Instance));
-        using var scheduler = new SchedulerService(NullLogger<SchedulerService>.Instance, helper, lifecycle,
-            watchdog, new NotificationService(), maintenance);
+        using var scheduler = new SchedulerService(NullLogger<SchedulerService>.Instance, helper, lifecycle, new NotificationService(), maintenance);
         var app = new AppItem { Name = "Scheduled", Path = "fake.exe", ScheduleTime = DateTime.Now.ToString("HH:mm") };
         await scheduler.CheckSchedulesAsync(() => [app], default);
         Assert.Empty(lifecycle.Launched);
-        using var normal = new SchedulerService(NullLogger<SchedulerService>.Instance, helper, lifecycle,
-            watchdog, new NotificationService());
+        using var normal = new SchedulerService(NullLogger<SchedulerService>.Instance, helper, lifecycle, new NotificationService());
         await normal.CheckSchedulesAsync(() => [app], default);
         Assert.Equal(["Scheduled"], lifecycle.Launched);
     }
@@ -53,8 +51,7 @@ public class OperationsTests
         var lifecycle = new CountingLifecycle();
         using var watchdog = new WatchdogService(NullLogger<WatchdogService>.Instance, helper, lifecycle,
             new NotificationService(), new CrashHistoryService(NullLogger<CrashHistoryService>.Instance));
-        using var scheduler = new SchedulerService(NullLogger<SchedulerService>.Instance, helper, lifecycle,
-            watchdog, new NotificationService(), readiness: readiness);
+        using var scheduler = new SchedulerService(NullLogger<SchedulerService>.Instance, helper, lifecycle, new NotificationService(), readiness: readiness);
         var dependency = new AppItem { Name = "Database", Path = "db.exe", Readiness = ReadinessMode.Window, ReadinessTimeoutSeconds = 1 };
         var app = new AppItem { Name = "Client", Path = "client.exe", DependsOn = "Database", ScheduleTime = DateTime.Now.ToString("HH:mm") };
         await scheduler.CheckSchedulesAsync(() => [dependency, app], default);

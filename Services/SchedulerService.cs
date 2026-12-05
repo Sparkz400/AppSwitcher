@@ -25,7 +25,6 @@ public class SchedulerService : IDisposable
         ILogger<SchedulerService> logger,
         ProcessHelper processHelper,
         IAppLifecycleService appLifecycleService,
-        WatchdogService watchdogService,
         NotificationService notifications, MaintenanceService? maintenance = null, AppReadinessService? readiness = null)
     {
         _logger = logger;
@@ -152,7 +151,8 @@ public class SchedulerService : IDisposable
         return TrackOperationAsync(
             key,
             operationCt => ExecuteScheduledLaunchAsync(app, key, now, getApps, operationCt),
-            ct);
+            ct,
+            app.Name);
     }
 
     private async Task ExecuteScheduledLaunchAsync(
@@ -202,10 +202,11 @@ public class SchedulerService : IDisposable
         if (!_processHelper.IsAppRunning(app.ProcessTarget))
             return;
 
-        QueueTrackedOperation(
+        _ = TrackOperationAsync(
             key,
             operationCt => ExecuteScheduledRestartAsync(app, key, now, getApps, operationCt),
-            ct);
+            ct,
+            app.Name);
     }
 
     private void QueueScheduledShutdown(
@@ -229,30 +230,26 @@ public class SchedulerService : IDisposable
         if (!_processHelper.IsAppRunning(app.ProcessTarget))
             return;
 
-        QueueTrackedOperation(
+        _ = TrackOperationAsync(
             key,
             operationCt => ExecuteScheduledShutdownAsync(app, key, now, getApps, operationCt),
-            ct);
-    }
-
-    private void QueueTrackedOperation(string key, Func<CancellationToken, Task> operation, CancellationToken ct)
-    {
-        TrackOperationAsync(key, operation, ct);
+            ct,
+            app.Name);
     }
 
     internal Task TrackOperationAsync(string key, Func<CancellationToken, Task> operation) =>
         TrackOperationAsync(key, operation, _cts?.Token ?? CancellationToken.None);
 
-    internal Task TrackOperationAsync(string key, Func<CancellationToken, Task> operation, CancellationToken ct)
+    internal Task TrackOperationAsync(string key, Func<CancellationToken, Task> operation, CancellationToken ct, string? appName = null)
     {
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var registered = _pendingOperations.GetOrAdd(key, completion.Task);
         if (ReferenceEquals(registered, completion.Task))
-            _ = RunTrackedOperationAsync(key, operation, ct, completion);
+            _ = RunTrackedOperationAsync(key, appName ?? key, operation, ct, completion);
         return registered;
     }
 
-    private async Task RunTrackedOperationAsync(string key, Func<CancellationToken, Task> operation, CancellationToken ct, TaskCompletionSource completion)
+    private async Task RunTrackedOperationAsync(string key, string appName, Func<CancellationToken, Task> operation, CancellationToken ct, TaskCompletionSource completion)
     {
         try
         {
@@ -264,8 +261,10 @@ public class SchedulerService : IDisposable
         }
         catch (Exception ex)
         {
-            if (ex is AppLifecycleException lifecycleException)
-                _notifications.Show(lifecycleException.Message, NotificationType.Error);
+            // A planned stop is expected by the watchdog, so a failed relaunch would otherwise leave the app down unseen.
+            _notifications.Show(ex is AppLifecycleException lifecycleException
+                ? lifecycleException.Message
+                : LocalizationService.T("Msg_ScheduledActionFailed", appName, ex.Message), NotificationType.Error);
 
             _logger.LogError(ex, "Scheduled operation failed: {Key}", key);
         }

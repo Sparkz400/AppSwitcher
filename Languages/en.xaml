@@ -43,6 +43,7 @@
     <sys:String x:Key="Browser_Executable">Browser executable</sys:String>
     <sys:String x:Key="Browser_ProfileDirectory">Profile folder</sys:String>
     <sys:String x:Key="Browser_SetupHint">Setup prepares the Windows connection and guides extension installation.</sys:String>
+    <sys:String x:Key="Browser_ProfileDirectoryInvalid">The configured browser profile folder is not a profile. For Chrome or Edge, choose the profile folder inside "User Data" (for example "Default"), not "User Data" itself.</sys:String>
     <sys:String x:Key="Browser_ConnectionUnavailable">The paired browser profile is not connected. Open that profile and check the AppSwitcher extension and native host. No duplicate tab was opened.</sys:String>
     <sys:String x:Key="Browser_Recovering">Waiting for the browser to restore or identify the existing tab. Keep its AppSwitcher group intact. No replacement tab will be opened while its state is uncertain.</sys:String>
     <sys:String x:Key="Browser_IdentityConflict">More than one tab or a changed group prevents exact identification. Restore the original AppSwitcher group. No tab was selected or created.</sys:String>
@@ -154,11 +155,11 @@
     <!-- Tooltips -->
 
     <!-- Notifications / Messages (used from C#) -->
-    <sys:String x:Key="Msg_PinReset">Admin PIN has been reset.</sys:String>
     <sys:String x:Key="Msg_KioskActivated">Kiosk mode activated</sys:String>
     <sys:String x:Key="Msg_KioskDeactivated">Kiosk mode deactivated</sys:String>
     <sys:String x:Key="Msg_AutostartFailed">Auto-start failed for {0}: {1}</sys:String>
     <sys:String x:Key="Msg_LaunchFailed">Failed to launch {0}: {1}</sys:String>
+    <sys:String x:Key="Msg_ScheduledActionFailed">Scheduled action for {0} failed: {1}</sys:String>
     <sys:String x:Key="Msg_StopFailed">Failed to stop {0}: {1}</sys:String>
     <sys:String x:Key="Msg_StopStillRunning">the app is still running after the stop attempt</sys:String>
     <sys:String x:Key="Msg_LifecycleHookFailed">Lifecycle hook failed for {0} ({1}): {2}</sys:String>
@@ -483,6 +484,7 @@
     <sys:String x:Key="Readiness_Seconds">Readiness timeout (seconds, 1–600)</sys:String>
     <sys:String x:Key="Readiness_Hint">Required apps must be ready first. HTTP uses the URL under Recovery.</sys:String>
     <sys:String x:Key="Readiness_Timeout">{0} was not ready within {1} seconds. Dependent applications were not started.</sys:String>
+    <sys:String x:Key="Readiness_Stopped">{0} was stopped before it became ready. Dependent applications were not started.</sys:String>
     <sys:String x:Key="Readiness_Invalid">Choose a valid readiness mode and a timeout from 1 to 600 seconds. HTTP needs an HTTP(S) health URL without credentials; window readiness requires a native application.</sys:String>
     <sys:String x:Key="Maintenance_Active">Automatic actions paused · {0} min remaining</sys:String>
     <sys:String x:Key="Maintenance_Inactive">Automatic actions enabled</sys:String>
@@ -650,7 +652,7 @@
     <sys:String x:Key="Recovery_Title">Recover configuration</sys:String>
     <sys:String x:Key="Recovery_Explanation">AppSwitcher could not load its settings. No managed applications have been started. Review a backup to restore your configuration.</sys:String>
     <sys:String x:Key="Recovery_Backups">Available backups</sys:String>
-    <sys:String x:Key="Recovery_SelectBackup">Select a backup. You will need its administrator PIN if one was configured.</sys:String>
+    <sys:String x:Key="Recovery_SelectBackup">Select a backup. You will need the most recent administrator PIN found in the backups; the restored configuration keeps it.</sys:String>
     <sys:String x:Key="Recovery_NoBackups">No backups were found. Open the configuration folder to inspect or repair the file, then start AppSwitcher again.</sys:String>
     <sys:String x:Key="Recovery_OpenFolder">Open folder</sys:String>
     <sys:String x:Key="Recovery_Review">Review and restore</sys:String>
