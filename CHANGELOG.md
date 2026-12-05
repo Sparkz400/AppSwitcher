@@ -3,6 +3,12 @@
 ## Unreleased
 
 - Make workspace repair practical: Settings → Layouts shows each workspace's apps and groups, flags missing (renamed or deleted) members, and lets you replace, remove or add individual members without recapturing. Deleting or replacing a layout now states what it contains. Configuration remains schema 12.
+- Browser extension 1.2.0 (the Firefox file must be signed by Mozilla before release):
+  - Closing the marker tab first is handled, and child tabs opened into the managed group resolve to the website.
+  - Reconnect attempts back off up to 60 seconds while AppSwitcher is closed.
+  - A close the page refuses ("Leave site?" answered with Stay) keeps the website usable instead of failing every later open with Recovering.
+  - To update: Chrome and Edge, run Settings → Browsers → Set up again and reload the extension. Firefox, install the new signed file in each profile with **Install Add-on From File**.
+  - Store upload bundles move to 1.2.1.
 - Fix findings from the 5 December code audit:
   - **Supervision.**
     - A restarted app that exits again before the first process check now counts as another crash, so the watchdog keeps retrying and opens its circuit instead of stopping silently.
@@ -24,7 +30,7 @@
     - Renaming or deleting an app also updates its older name-only window positions when the letter case differs.
     - An empty workspace reference in a damaged or hand-edited file no longer blocks Start workspace.
   - **Browsers.**
-    - A close the browser refuses ("Leave site?", session restore) no longer leaves the website stuck as Recovering. The matching extension change waits on branch `fix/extension-audit-followups` for the next signed extension version.
+    - A close the browser refuses ("Leave site?", session restore) no longer leaves the website stuck as Recovering. The extension side ships in browser extension 1.2.0.
     - A Chrome/Edge profile folder that is not a profile (such as `User Data` itself) is reported at once.
     - Uninstall removes AppSwitcher's native-host registrations and its browser setup folder.
   - **Kiosk.**
@@ -81,7 +87,6 @@
     - A trailing `\` in a profile path is accepted.
     - An interrupted Setup reuses its earlier host copy.
     - The retired `Install-BrowserHost.ps1`/`Uninstall-BrowserHost.ps1` scripts are removed; use Settings → Browsers → Set up.
-    - The extension source is unchanged, so the Mozilla-signed Firefox 1.1.0 payload still matches. Its fixes wait on branch `fix/extension-audit-followups` for a new, re-signed extension version: marker tab closed first, child tabs opened into the managed group, and reconnect backoff.
   - **Clean-up.** Removed dead code and 36 unused text entries.
   - **Follow-ups.**
     - PIN sign-in rules now live in their own UI-free class (`PinSignIn`) with unit tests.
