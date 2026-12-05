@@ -25,3 +25,7 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      # Every codeql-action step must run the same version, so update them together.
+      codeql-action:
+        patterns: ['github/codeql-action*']
