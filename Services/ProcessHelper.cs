@@ -358,6 +358,14 @@ public partial class ProcessHelper : IWindowHandleResolver, IDisposable
         }
     }
 
+    private static readonly int CurrentSessionId = Process.GetCurrentProcess().SessionId;
+
+    internal static bool IsInCurrentSession(Process process)
+    {
+        try { return process.SessionId == CurrentSessionId; }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { return false; }
+    }
+
     public List<Process> GetMatchingProcesses(AppProcessTarget target)
     {
         if (target.IsWebsite) return [];
@@ -377,7 +385,8 @@ public partial class ProcessHelper : IWindowHandleResolver, IDisposable
 
         foreach (var process in candidates)
         {
-            if (!ProcessNameMatches(process, exeName) ||
+            // Another user's session (RDP, fast user switching) runs its own copy; it is never this operator's app.
+            if (!IsInCurrentSession(process) || !ProcessNameMatches(process, exeName) ||
                 (!string.IsNullOrWhiteSpace(windowPattern) && !ProcessTitleMatches(process, windowPattern)))
             {
                 process.Dispose();
@@ -599,6 +608,10 @@ public partial class ProcessHelper : IWindowHandleResolver, IDisposable
             Path.GetFullPath(left).TrimEnd(Path.DirectorySeparatorChar),
             Path.GetFullPath(right).TrimEnd(Path.DirectorySeparatorChar),
             StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The configured exe as a full path, only if the file is there (for validation, versions and icons).</summary>
+    internal static string? ResolveExistingExecutable(string configuredPath) =>
+        TryResolveExecutablePath(configuredPath) is { } resolved && File.Exists(resolved) ? resolved : null;
 
     private static string? TryResolveExecutablePath(string configuredPath)
     {

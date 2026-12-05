@@ -12,8 +12,6 @@ public sealed class MaintenanceService : IDisposable
     private List<PauseRecord> _history = [];
     private bool _disposed;
     public event Action? Changed;
-    public DateTimeOffset? LastStartedAt { get; private set; }
-    public DateTimeOffset? LastEndedAt { get; private set; }
     public string? LoadError { get; private set; }
 
     public MaintenanceService(TimeProvider clock) : this(Path.Combine(AppPaths.DataDirectory, "maintenance.json"), clock) { }
@@ -27,8 +25,6 @@ public sealed class MaintenanceService : IDisposable
                 _history = JsonSerializer.Deserialize<List<PauseRecord>>(File.ReadAllText(path)) ?? throw new JsonException();
                 if (_history.Any(p => p == null || p.Until < p.Started || p.Until - p.Started > TimeSpan.FromHours(4))) throw new JsonException();
                 var saved = _history.LastOrDefault();
-                LastStartedAt = saved?.Started;
-                LastEndedAt = saved?.Until;
                 if (saved?.Until > clock.GetUtcNow())
                 {
                     _until = saved.Until;
@@ -40,8 +36,9 @@ public sealed class MaintenanceService : IDisposable
         {
             LoadError = ex.GetType().Name;
             // An unreadable pause file cannot authorize automatic operations. Keep the fallback bounded and visible.
-            LastStartedAt = clock.GetUtcNow(); LastEndedAt = _until = clock.GetUtcNow().AddMinutes(30);
-            _history = [new(LastStartedAt.Value, _until.Value)];
+            var now = clock.GetUtcNow();
+            _until = now.AddMinutes(30);
+            _history = [new(now, _until.Value)];
             _automatic.Cancel();
         }
         _timer = clock.CreateTimer(_ => Tick(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
@@ -77,7 +74,7 @@ public sealed class MaintenanceService : IDisposable
             history.Add(new(now, until));
             Save(history); // A failed save must not silently lose the pause on restart.
             _history = history;
-            LastStartedAt = now; LastEndedAt = until; _until = until;
+            _until = until;
             _automatic.Cancel();
             _timer.Change(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
         }
@@ -93,7 +90,6 @@ public sealed class MaintenanceService : IDisposable
             if (_until > now && history.Count > 0) history[^1] = history[^1] with { Until = now };
             Save(history);
             _history = history;
-            LastEndedAt = now;
             EndPause();
         }
         Changed?.Invoke();

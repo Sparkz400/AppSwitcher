@@ -35,6 +35,14 @@ public class WorkspaceRepairTests
     }
 
     [Fact]
+    public void Empty_References_Neither_Block_The_Start_Nor_Appear_As_Members()
+    {
+        var layout = new ScreenLayout { Name = "Damaged", AppIds = ["", Viewer.AppId], Positions = [new() { AppId = "", AppName = "" }] };
+        Assert.Equal([Viewer], WorkspacePlanner.Resolve(layout, Apps));
+        Assert.False(Assert.Single(WorkspaceEditor.Describe(layout, Apps, Choices)).IsMissing);
+    }
+
+    [Fact]
     public void Repairing_Every_Missing_Member_Makes_The_Workspace_Startable_And_Keeps_Positions()
     {
         var deletedId = Guid.NewGuid().ToString();

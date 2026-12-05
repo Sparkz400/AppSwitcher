@@ -56,7 +56,9 @@ internal static partial class Program
                 {
                     runtime.Settings.IconStyle = icon; await Render();
                     var strokes = Descendants<Shape>(visual).Where(shape => shape.IsVisible && shape != surface).ToArray();
-                    Check(strokes.Any(shape => (shape.Fill as SolidColorBrush)?.Color == foreground || (shape.Stroke as SolidColorBrush)?.Color == foreground), "Every launcher icon has a high-contrast foreground");
+                    bool SystemColored(Brush? brush) => brush is null || brush is SolidColorBrush solid && (solid.Color.A == 0 || solid.Color == foreground || solid.Color == background);
+                    Check(strokes.Any(shape => (shape.Fill as SolidColorBrush)?.Color == foreground || (shape.Stroke as SolidColorBrush)?.Color == foreground)
+                        && strokes.All(shape => SystemColored(shape.Fill) && SystemColored(shape.Stroke)), "Every launcher icon uses only high-contrast system colors");
                 }
                 Save(launcher, $"high-contrast-launcher-{language}");
                 foreach (var section in new[] { "Setup", "Applications", "Monitoring", "Access", "System" })

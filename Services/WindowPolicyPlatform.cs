@@ -232,9 +232,6 @@ internal sealed partial class WindowsWindowPolicyPlatform : IWindowPolicyPlatfor
         return new WindowStyleState(style, exStyle);
     }
 
-    private static NativeRect ToNativeRect(RECT rect) =>
-        new(rect.Left, rect.Top, rect.Right, rect.Bottom);
-
     [StructLayout(LayoutKind.Sequential)]
     private struct RECT
     {

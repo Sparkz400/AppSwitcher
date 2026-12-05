@@ -1,12 +1,6 @@
 namespace AppSwitcher.Services;
 
-public sealed record AuditActor(string Role, string User)
-{
-    public string DisplayLabel =>
-        string.IsNullOrWhiteSpace(User)
-            ? Role
-            : $"{Role} / {User}";
-}
+public sealed record AuditActor(string Role, string User);
 
 public sealed record AuditLogEntry(
     DateTime Timestamp,
@@ -38,6 +32,9 @@ public sealed class AuditLogService
     private readonly object _sync = new();
     internal const long RotationBytes = 16 * 1024 * 1024;
     internal const int RetainedArchives = 5;
+    // Entries wait here while the file is locked (e.g. open in Excel) and are written with the next successful entry.
+    internal const int MaxUnwritten = 1000;
+    private readonly Queue<AuditLogEntry> _unwritten = new();
 
     public event Action<AuditLogEntry>? EntryRecorded;
 
@@ -69,36 +66,42 @@ public sealed class AuditLogService
 
     public void Record(AuditLogEntry entry)
     {
-        try
+        lock (_sync)
         {
-            lock (_sync)
+            _unwritten.Enqueue(entry);
+            if (_unwritten.Count > MaxUnwritten)
+                _logger.LogError("Audit log is not writable; dropped the oldest unwritten entry ({Action})", _unwritten.Dequeue().Action);
+            try
             {
                 var directory = Path.GetDirectoryName(_auditLogPath);
                 if (!string.IsNullOrWhiteSpace(directory))
                     Directory.CreateDirectory(directory);
 
                 RotateIfNeeded(_auditLogPath);
-                var needsHeader = !File.Exists(_auditLogPath) || new FileInfo(_auditLogPath).Length == 0;
-                using var writer = new StreamWriter(_auditLogPath, append: true);
-                if (needsHeader)
-                    writer.WriteLine("Timestamp,Action,ActorRole,ActorUser,Outcome,Target,Details");
-
-                writer.WriteLine(string.Join(",",
-                    EscapeCsv(entry.Timestamp.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)),
-                    EscapeCsv(entry.Action),
-                    EscapeCsv(entry.ActorRole),
-                    EscapeCsv(entry.ActorUser),
-                    EscapeCsv(entry.Outcome),
-                    EscapeCsv(entry.Target),
-                    EscapeCsv(entry.Details)));
+                var lines = new System.Text.StringBuilder();
+                if (!File.Exists(_auditLogPath) || new FileInfo(_auditLogPath).Length == 0)
+                    lines.AppendLine("Timestamp,Action,ActorRole,ActorUser,Outcome,Target,Details");
+                foreach (var pending in _unwritten)
+                    lines.AppendLine(string.Join(",",
+                        EscapeCsv(pending.Timestamp.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)),
+                        EscapeCsv(pending.Action),
+                        EscapeCsv(pending.ActorRole),
+                        EscapeCsv(pending.ActorUser),
+                        EscapeCsv(pending.Outcome),
+                        EscapeCsv(pending.Target),
+                        EscapeCsv(pending.Details)));
+                File.AppendAllText(_auditLogPath, lines.ToString());
+                _unwritten.Clear();
             }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Audit log entry {Action} is kept in memory until the file is writable ({Count} waiting)",
+                    entry.Action, _unwritten.Count);
+            }
+        }
 
-            EntryRecorded?.Invoke(entry);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to write audit log entry for action {Action}", entry.Action);
-        }
+        try { EntryRecorded?.Invoke(entry); }
+        catch (Exception ex) { _logger.LogWarning(ex, "Audit log listener failed for action {Action}", entry.Action); }
     }
 
     public List<AuditLogEntry> GetRecentEntries(int maxEntries = 200)
@@ -198,14 +201,22 @@ public sealed class AuditLogService
         }
     }
 
-    private static string EscapeCsv(string value)
+    // Spreadsheet programs run a cell starting with = + - @ as a formula; a leading quote keeps app names and paths inert.
+    private const string FormulaStarts = "=+-@\t\r";
+
+    internal static string EscapeCsv(string value)
     {
         value ??= string.Empty;
+        if (value.Length > 0 && FormulaStarts.Contains(value[0]))
+            value = "'" + value;
         if (value.Contains(',') || value.Contains('"') || value.Contains('\n') || value.Contains('\r'))
             return $"\"{value.Replace("\"", "\"\"")}\"";
 
         return value;
     }
+
+    private static string UnescapeFormula(string value) =>
+        value.Length > 1 && value[0] == '\'' && FormulaStarts.Contains(value[1]) ? value[1..] : value;
 
     internal static string[] ParseCsvLine(string line)
     {
@@ -250,6 +261,6 @@ public sealed class AuditLogService
         }
 
         result.Add(current.ToString());
-        return [.. result];
+        return [.. result.Select(UnescapeFormula)];
     }
 }

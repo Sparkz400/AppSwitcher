@@ -12,7 +12,7 @@ $evidence = Get-Content -LiteralPath $EvidencePath -Raw | ConvertFrom-Json
 if ($evidence.version -cne $Version -or $evidence.qualifiedCommit -notmatch '^[0-9a-f]{40}$') { throw 'Stable qualification version/commit missing.' }
 git merge-base --is-ancestor $evidence.qualifiedCommit $Commit
 if ($LASTEXITCODE -ne 0) { throw 'Qualified revision is not an ancestor of the release.' }
-$changed = @(git diff --name-only $evidence.qualifiedCommit $Commit -- . ':!docs/**' ':!CHANGELOG.md' ':!Directory.Build.props')
+$changed = @(git diff --name-only $evidence.qualifiedCommit $Commit -- ':/' ':(top,exclude)docs/**' ':(top,exclude)CHANGELOG.md' ':(top,exclude)Directory.Build.props')
 if ($LASTEXITCODE -ne 0 -or $changed.Count) { throw 'Application/build changes since qualification require new acceptance evidence.' }
 $qualifiedProps = (git show "$($evidence.qualifiedCommit):Directory.Build.props") -join "`n"
 if ($LASTEXITCODE -ne 0) { throw 'Cannot read qualified build properties.' }

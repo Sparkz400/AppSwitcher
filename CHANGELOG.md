@@ -3,6 +3,45 @@
 ## Unreleased
 
 - Make workspace repair practical: Settings → Layouts shows each workspace's apps and groups, flags missing (renamed or deleted) members, and lets you replace, remove or add individual members without recapturing. Deleting or replacing a layout now states what it contains. Configuration remains schema 12.
+- Fix findings from the 5 December code audit:
+  - **Supervision.**
+    - A restarted app that exits again before the first process check now counts as another crash, so the watchdog keeps retrying and opens its circuit instead of stopping silently.
+    - Every failed scheduled launch, restart or shutdown is shown, not only lifecycle errors.
+    - A crash of an app's main process is kept when its helper processes exit cleanly later.
+    - Processes in other Windows sessions (RDP, fast user switching) no longer count as the operator's app or browser.
+    - `.cmd`/`.bat` hooks receive quoted arguments and paths with spaces correctly.
+    - Restart delays, stop timeouts, browser connection checks and process caches no longer stall when the clock is changed.
+    - Stop and Kill no longer wait for a launch's readiness check (up to 10 minutes) to finish. The stopped launch ends at once and says so, instead of reporting a timeout later.
+  - **Access and configuration.**
+    - Entering the operator PIN no longer resets the wrong-PIN delay for admin PIN guesses.
+    - The undocumented `--reset-pin` start option was removed.
+    - A refused external edit of PINs, kiosk, operator access or hooks is written back, so it cannot load at the next start.
+    - Moving or pinning in the launcher and restoring a backup no longer push earlier backups out. Backup names use UTC.
+    - Recovery asks for the newest administrator PIN found in the backups and keeps it in the restored configuration.
+    - A configuration file in the current working directory is no longer adopted on first start.
+    - Audit entries written while the CSV is open in Excel are kept and written later; cells that a spreadsheet would run as formulas are stored inert.
+    - Discard, Undo, import and backup restore no longer change operator access or dependencies after app names were reused or swapped.
+    - Renaming or deleting an app also updates its older name-only window positions when the letter case differs.
+    - An empty workspace reference in a damaged or hand-edited file no longer blocks Start workspace.
+  - **Browsers.**
+    - A close the browser refuses ("Leave site?", session restore) no longer leaves the website stuck as Recovering. The matching extension change waits on branch `fix/extension-audit-followups` for the next signed extension version.
+    - A Chrome/Edge profile folder that is not a profile (such as `User Data` itself) is reported at once.
+    - Uninstall removes AppSwitcher's native-host registrations and its browser setup folder.
+  - **Kiosk.**
+    - Repeated status checks keep one copy of a damaged Keyboard Filter record.
+    - Uninstall removes the Keyboard Filter rules before deleting anything, and stops if administrator approval is declined or the removal fails. Before, it carried on and left the rules with no tool to undo them.
+  - **Restart.** A replacement that misses the startup handshake is stopped, and a replacement whose predecessor stays running hands back quietly.
+  - **Release scripts.**
+    - Scripts that stop on failed native commands now require PowerShell 7.4, where that setting takes effect.
+    - A release that turns out not to be immutable right after publication is returned to draft at once. Enable immutable releases, then rerun the release workflow to publish it.
+    - The stable-readiness check compares the whole repository from any folder.
+    - Browser checks stop when the extension build fails instead of testing an older build.
+  - **Native UI checks.**
+    - The checks for read-only operator fields, hidden administrator navigation and the attention filter now fail when there is nothing to check.
+    - Recovery is checked with a wrong PIN first.
+    - High-contrast launcher icons must use only system colours.
+    - A window picker that never opens fails the check instead of hanging it.
+  - **Clean-up.** Removed the unused border-colour picker.
 - Fix findings from the 26 November code audit:
   - **Shutdown and startup.** Closing or logging off no longer deadlocks the UI thread during shutdown. Kiosk mode no longer asks for administrator rights on every start: only a signed-in admin turning kiosk on runs the elevated Keyboard Filter step.
   - **Supervision.**
