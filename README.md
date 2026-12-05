@@ -40,7 +40,7 @@ This is a community project with no guaranteed support response time. See [Suppo
 
 ## Build and verify
 
-On Windows, install PowerShell 7, Node.js 24 and the .NET SDK pinned in `global.json`:
+On Windows, install PowerShell 7.4 or later, Node.js 24 and the .NET SDK pinned in `global.json`:
 
 ```powershell
 ./scripts/verify.ps1

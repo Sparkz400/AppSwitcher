@@ -5,6 +5,41 @@ namespace AppSwitcher.Tests;
 public class AuditLogServiceTests
 {
     [Fact]
+    public void EntriesRecordedWhileTheFileIsLockedAreWrittenLater()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.csv");
+        var service = new AuditLogService(NullLogger<AuditLogService>.Instance, path);
+        try
+        {
+            service.Record("SignIn", new AuditActor("Admin", "Test"), "Success", "Access", "before");
+            // Excel opens a CSV for reading and refuses other writers.
+            using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                service.Record("KioskChanged", new AuditActor("Admin", "Test"), "Success", "Kiosk", "while locked");
+            }
+            service.Record("SignOut", new AuditActor("Admin", "Test"), "Success", "Access", "after");
+            Assert.Equal(["after", "while locked", "before"], service.GetRecentEntries().Select(entry => entry.Details));
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void SpreadsheetFormulasAreStoredInertAndReadBackUnchanged()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.csv");
+        var service = new AuditLogService(NullLogger<AuditLogService>.Instance, path);
+        try
+        {
+            service.Record("AppStopped", new AuditActor("Admin", "Test"), "Success", "=HYPERLINK(\"http://x\",\"y\")", "-5 minutes");
+            Assert.DoesNotContain(File.ReadAllLines(path), line => line.Contains(",=") || line.Contains(",\"=") || line.Contains(",-5"));
+            var entry = Assert.Single(service.GetRecentEntries());
+            Assert.Equal("=HYPERLINK(\"http://x\",\"y\")", entry.Target);
+            Assert.Equal("-5 minutes", entry.Details);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
     public void RotationRetainsOlderEntriesAndOnlyFiveArchives()
     {
         var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.csv");

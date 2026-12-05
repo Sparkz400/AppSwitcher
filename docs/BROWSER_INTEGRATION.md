@@ -38,7 +38,7 @@ Firefox supports [self-distribution and installation from a local signed XPI](ht
 
 ### Building a distributable package
 
-Requirements: Windows, .NET 10 SDK, Node.js 20+ and PowerShell 7 for the scripts. Supported extension API floors: Chromium 120+, Firefox 142+. Validate actual browser releases before deployment.
+Requirements: Windows, .NET 10 SDK, Node.js 20+ and PowerShell 7.4+ for the scripts. Supported extension API floors: Chromium 120+, Firefox 142+. Validate actual browser releases before deployment.
 
 ```powershell
 pwsh -NoProfile -File scripts/build-browser-package.ps1
@@ -74,7 +74,7 @@ Optional automatic startup requires the exact browser executable and profile fol
 
 ## Recovery and operation
 
-- **Disconnected:** open the paired profile, enable its extension, check the host registration, then retry. The extension retries after five seconds, backing off to at most one minute while AppSwitcher is closed, with a 30-second alarm fallback.
+- **Disconnected:** open the paired profile, enable its extension, check the host registration, then retry. The extension retries every five seconds, with a 30-second alarm fallback.
 - **Recovering after restart:** restore the browser session or original closed window. Leave the original group intact. A startup delay is not proof that the website is absent.
 - **Identity conflict:** restore the original two-tab group. Never resolve this by choosing whichever page has the same URL. With Firefox, the session value can still identify the original page when its marker is missing.
 - **Changing profiles:** stop the website through AppSwitcher on the original profile first, then change its pairing. Do not clone a profile containing the same extension identity.
@@ -83,7 +83,7 @@ Optional automatic startup requires the exact browser executable and profile fol
 
 Website entries do not use native window placement, per-process resource control or AppSwitcher kiosk enforcement because browser windows/processes can contain unrelated pages. Validation rejects incompatible placement/kiosk configurations. Browser kiosk deployments need their own restricted profile and policy design.
 
-The legacy `Install-BrowserHost.ps1` and `Uninstall-BrowserHost.ps1` scripts have been removed. Use Settings → Browsers → Setup for installation/repair and the AppSwitcher installer for removal. These paths preserve browser profiles and the ownership journal, and check registration ownership.
+The legacy `Install-BrowserHost.ps1` and `Uninstall-BrowserHost.ps1` scripts have been removed. Use Settings → Browsers → Setup for installation/repair. Uninstalling AppSwitcher removes the browser host registrations that point to its setup folder, and that folder; remove the extension from each browser profile yourself. These paths preserve browser profiles and the ownership journal, and check registration ownership.
 
 ## Implementation
 

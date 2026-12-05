@@ -98,6 +98,54 @@ public class ConfigurationRecoveryTests
         Assert.Equal(new double[] { 6, 5, 4, 3 }, savedPositions);
     }
 
+    [Fact]
+    public async Task RecoveryFindsTheNewestPinEvenWhenAnOlderBackupHasNone()
+    {
+        using var fixture = new RecoveryFiles();
+        var hash = new SecurityService().HashPassword("2468");
+        var config = new ConfigRoot { Settings = new AppSettings() };
+        await fixture.Service.SaveAsync(config);
+        config.Settings.AdminPasswordHash = hash;
+        await fixture.Service.SaveAsync(config);
+        config.Settings.PosX = 1;
+        await fixture.Service.SaveAsync(config);
+        var backups = fixture.Service.GetBackups();
+        Assert.Equal(2, backups.Count);
+        Assert.Equal("", (await fixture.Service.ReadBackupPreviewAsync(backups[^1].FilePath))!.Config.Settings.AdminPasswordHash);
+        Assert.Equal((hash, ""), await fixture.Service.ReadNewestBackupPinsAsync());
+    }
+
+    [Fact]
+    public void BackupNamesAreReadAsUtcAndOlderLocalNamesStillSort()
+    {
+        Assert.Equal(new DateTime(2026, 10, 25, 1, 30, 0, DateTimeKind.Utc).AddTicks(5),
+            ConfigService.BackupTimeUtc("app_config_20261025_013000_0000005Z_0f.json"));
+        var local = new DateTime(2026, 6, 1, 12, 0, 0, DateTimeKind.Local);
+        Assert.Equal(local.ToUniversalTime(), ConfigService.BackupTimeUtc("app_config_20260601_120000_0000000_0f.json"));
+    }
+
+    [Fact]
+    public async Task BackgroundSavesAndRestoresKeepEarlierBackups()
+    {
+        using var fixture = new RecoveryFiles();
+        var config = new ConfigRoot { Settings = new AppSettings { MaxConfigBackups = 2 } };
+        for (var iteration = 0; iteration < 3; iteration++)
+        {
+            config.Settings.PosX = iteration;
+            await fixture.Service.SaveAsync(config);
+        }
+        var before = fixture.Service.GetBackups().Select(backup => backup.FilePath).ToList();
+        Assert.Equal(2, before.Count);
+        for (var drag = 0; drag < 5; drag++)
+        {
+            config.Settings.PosX = 100 + drag;
+            await fixture.Service.SaveAsync(config, createBackup: false);
+        }
+        await File.WriteAllTextAsync(fixture.ConfigPath, "damaged");
+        Assert.NotNull(await fixture.Service.RestoreBackupAsync(before[^1]));
+        Assert.Equal(before, fixture.Service.GetBackups().Select(backup => backup.FilePath).ToList());
+    }
+
     [Theory]
     [InlineData("not json")]
     [InlineData("{\"Settings\":{\"AdminPasswordHash\":\"broken\"}}")]

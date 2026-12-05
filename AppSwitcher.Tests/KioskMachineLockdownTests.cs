@@ -114,6 +114,12 @@ public class KioskMachineLockdownTests
             Assert.NotEmpty(note);
             Assert.True(File.Exists(path));
             Assert.Single(Directory.GetFiles(directory, "*.corrupt-*"));
+
+            // Repeated status queries of the same damaged record keep a single copy.
+            KioskMachineLockdownManager.LoadMachineState(path, out _);
+            KioskMachineLockdownManager.LoadMachineState(path, out note);
+            Assert.NotEmpty(note);
+            Assert.Single(Directory.GetFiles(directory, "*.corrupt-*"));
         }
         finally
         {

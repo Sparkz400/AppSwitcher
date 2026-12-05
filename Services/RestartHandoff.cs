@@ -16,7 +16,12 @@ internal static class RestartHandoff
         start.ArgumentList.Add(signalName);
         using var replacement = Process.Start(start) ?? throw new IOException("Could not start replacement process.");
         if (!await Task.Run(() => ready.WaitOne(TimeSpan.FromSeconds(10))))
+        {
+            // This instance keeps running, so a late replacement must not start a second launcher.
+            try { replacement.Kill(); }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
             throw new IOException("Replacement process did not acknowledge startup.");
+        }
     }
 
     public static async Task<bool> WaitForPreviousAsync(string[] args)
@@ -31,7 +36,9 @@ internal static class RestartHandoff
             throw new InvalidOperationException("Restart target does not match this application.");
         using var signal = EventWaitHandle.OpenExisting(args[3]);
         signal.Set();
-        await previous.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(60));
+        try { await previous.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(60)); }
+        // The old instance stayed (its shutdown was cancelled or hung): the single-instance check then hands over to it quietly.
+        catch (TimeoutException) { }
         return true;
     }
 }

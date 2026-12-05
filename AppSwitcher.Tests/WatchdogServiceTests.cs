@@ -212,6 +212,53 @@ public class WatchdogServiceTests
         Assert.Equal((2, 2), service.GetCrashStats(app.ProcessTarget));
     }
 
+    [Fact]
+    public async Task Restarted_App_That_Dies_Before_Any_Check_Counts_As_Another_Crash()
+    {
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        var processHelper = new TestProcessHelper();
+        var service = CreateService(timeProvider: time, processHelper: processHelper);
+        var app = CreateApp(maxRestarts: 3);
+
+        await service.CheckAndRestartAsync(app, wasRunning: true, isRunningNow: false);
+        Assert.Equal(1, processHelper.StartAttempts);
+
+        // The restarted process exits before the monitor ever sees it running.
+        time.Advance(TimeSpan.FromSeconds(1));
+        await service.CheckAndRestartAsync(app, wasRunning: false, isRunningNow: false);
+        Assert.Equal(1, processHelper.StartAttempts);
+        time.Advance(TimeSpan.FromSeconds(5));
+        await service.CheckAndRestartAsync(app, wasRunning: false, isRunningNow: false);
+        Assert.Equal(2, service.GetStatus(app.ProcessTarget).AttemptCount);
+        time.Advance(TimeSpan.FromSeconds(2));
+        await service.CheckAndRestartAsync(app, wasRunning: false, isRunningNow: false);
+        Assert.Equal(2, processHelper.StartAttempts);
+
+        // Seen running: the start succeeded and is not counted again.
+        await service.CheckAndRestartAsync(app, wasRunning: false, isRunningNow: true);
+        time.Advance(TimeSpan.FromSeconds(10));
+        await service.CheckAndRestartAsync(app, wasRunning: false, isRunningNow: false);
+        Assert.Equal(2, processHelper.StartAttempts);
+        Assert.Equal(2, service.GetCrashStats(app.ProcessTarget).CrashCountToday);
+    }
+
+    [Fact]
+    public async Task Pending_Restart_Is_Not_Delayed_When_The_Wall_Clock_Goes_Back()
+    {
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var processHelper = new TestProcessHelper();
+        var service = CreateService(timeProvider: time, processHelper: processHelper);
+        var app = CreateApp(maxRestarts: 5);
+
+        await service.CheckAndRestartAsync(app, wasRunning: true, isRunningNow: false);
+        await service.CheckAndRestartAsync(app, wasRunning: true, isRunningNow: false);
+        time.SetWallClock(new DateTimeOffset(2026, 1, 1, 11, 0, 0, TimeSpan.Zero));
+        time.Advance(TimeSpan.FromSeconds(2));
+        await service.CheckAndRestartAsync(app, wasRunning: false, isRunningNow: false);
+
+        Assert.Equal(2, processHelper.StartAttempts);
+    }
+
     private static async Task AssertPendingRestartAsync(
         WatchdogService service,
         AppItem app,
@@ -341,20 +388,22 @@ public class WatchdogServiceTests
         }
     }
 
-    private sealed class FakeTimeProvider : TimeProvider
+    private sealed class FakeTimeProvider(DateTimeOffset utcNow) : TimeProvider
     {
-        private DateTimeOffset _utcNow;
-
-        public FakeTimeProvider(DateTimeOffset utcNow)
-        {
-            _utcNow = utcNow;
-        }
+        private DateTimeOffset _utcNow = utcNow;
+        private long _ticks;
 
         public override DateTimeOffset GetUtcNow() => _utcNow;
+        public override long GetTimestamp() => _ticks;
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
 
         public void Advance(TimeSpan duration)
         {
             _utcNow = _utcNow.Add(duration);
+            _ticks += duration.Ticks;
         }
+
+        // Moves only the wall clock, like a manual change or a time sync.
+        public void SetWallClock(DateTimeOffset value) => _utcNow = value;
     }
 }
