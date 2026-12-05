@@ -1,4 +1,4 @@
-# Keep the exact source bytes used by the signed Firefox 1.1.0 payload.
+# Keep the exact source bytes used by the signed Firefox payload (browser-extension/signed).
 # Its two main scripts were signed with CRLF; the remaining assets used LF.
 browser-extension/core.js text eol=crlf
 browser-extension/background.js text eol=crlf
