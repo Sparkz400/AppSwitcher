@@ -255,6 +255,19 @@ for (const [method, occurrence] of [["tabs.create", 1], ["tabs.create", 2], ["ta
   });
 }
 
+test("a close the page refuses keeps the website usable", async () => {
+  const { state, api, controller } = fakeBrowser(), r = request();
+  const first = await controller.handle(r);
+  const remove = api.tabs.remove;
+  api.tabs.remove = async ids => { if (ids !== first.tabId) await remove(ids); }; // "Leave site?" answered with Stay
+  assert.equal((await controller.handle({ ...r, action: "close", allowCreate: false })).code, "Recovering");
+  api.tabs.remove = remove;
+  const again = await controller.handle({ ...r, allowCreate: false });
+  assert.equal(again.code, "ActivatedExisting"); assert.equal(again.tabId, first.tabId);
+  assert.equal((await controller.handle({ ...r, action: "close", allowCreate: false })).code, "Closed");
+  assert.equal(state.tabs.size, 0);
+});
+
 test("close affects only the owned pair and permits a deliberate new generation", async () => {
   const { state, api, controller } = fakeBrowser(), r = request();
   await controller.handle(r); const other = await api.tabs.create({ url: r.url });
