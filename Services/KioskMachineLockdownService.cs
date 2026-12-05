@@ -727,9 +727,10 @@ internal static class KioskMachineLockdownManager
         if (!File.Exists(path))
             return new KioskMachineState();
 
+        var content = File.ReadAllBytes(path);
         try
         {
-            var state = JsonSerializer.Deserialize<KioskMachineState>(File.ReadAllText(path));
+            var state = JsonSerializer.Deserialize<KioskMachineState>(content);
             if (state?.OwnedPredefinedKeys != null)
                 return state;
         }
@@ -739,8 +740,14 @@ internal static class KioskMachineLockdownManager
 
         // Ownership is unknown. Fail closed: keep the record for review and remove nothing, so keys another
         // administrator enabled are never switched off on the strength of a damaged (or planted) file.
-        var backupPath = $"{path}.corrupt-{DateTime.UtcNow:yyyyMMddHHmmss}-{Guid.NewGuid():N}";
-        File.Copy(path, backupPath, overwrite: false);
+        // Every status query reads it again; keep one copy per distinct damaged content, not one per query.
+        var backupPath = Directory.GetFiles(Path.GetDirectoryName(Path.GetFullPath(path))!, Path.GetFileName(path) + ".corrupt-*")
+            .FirstOrDefault(copy => File.ReadAllBytes(copy).AsSpan().SequenceEqual(content));
+        if (backupPath == null)
+        {
+            backupPath = $"{path}.corrupt-{DateTime.UtcNow:yyyyMMddHHmmss}-{Guid.NewGuid():N}";
+            File.Copy(path, backupPath, overwrite: false);
+        }
         recoveryNote = $"Kiosk machine state file was unreadable and was preserved as '{backupPath}'. No Keyboard Filter rule was removed; an administrator must review them.";
         return new KioskMachineState { Unreadable = true };
     }

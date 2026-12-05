@@ -30,7 +30,7 @@ internal static partial class Program
     {
         runtime.ShowNeedsAttentionOnly = true;
         await Render();
-        Check(runtime.MonitoringApps.All(app => app.NeedsAttention), "Monitoring only lists entries needing attention");
+        Check(runtime.MonitoringApps.Count > 0 && runtime.MonitoringApps.All(app => app.NeedsAttention), "Monitoring only lists entries needing attention");
         Check(Descendants<TextBlock>(window).Any(text => text.IsVisible && text.Text == runtime.MaintenanceStatus), "Maintenance remains visible with the attention filter");
         Save(window, $"monitoring-attention-{language}-{theme}");
         var changed = runtime.Apps.Where(app => app.NeedsAttention).Select(app => (app, app.State, app.IsResponding, app.RequiresWatchdogAcknowledgement)).ToArray();

@@ -12,7 +12,7 @@ public class BackgroundServiceLifecycleTests
         var lifecycle = new NoOpAppLifecycleService();
         using var watchdog = new WatchdogService(NullLogger<WatchdogService>.Instance, helper, lifecycle,
             notifications, new CrashHistoryService(NullLogger<CrashHistoryService>.Instance));
-        using var scheduler = new SchedulerService(NullLogger<SchedulerService>.Instance, helper, lifecycle, watchdog, notifications);
+        using var scheduler = new SchedulerService(NullLogger<SchedulerService>.Instance, helper, lifecycle, notifications);
         using var health = new HealthCheckService(NullLogger<HealthCheckService>.Instance);
         using var resources = new ResourceMonitorService(NullLogger<ResourceMonitorService>.Instance, helper, notifications);
         using var versions = new AppVersionService(NullLogger<AppVersionService>.Instance, notifications);

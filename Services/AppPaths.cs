@@ -57,16 +57,8 @@ public static class AppPaths
 
     public static string WatchdogCircuitFilePath => Path.Combine(DataDirectory, "watchdog_circuits.json");
 
-    public static IEnumerable<string> GetLegacyConfigPaths()
-    {
-        var candidates = new[]
-        {
-            Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "app_config.json"),
-            Path.GetFullPath("app_config.json")
-        };
-
-        return candidates
-            .Distinct(StringComparer.OrdinalIgnoreCase)
+    // Only the folder next to the exe: the working directory is whatever a shortcut or shell says and is not ours.
+    public static IEnumerable<string> GetLegacyConfigPaths() =>
+        new[] { Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "app_config.json") }
             .Where(path => !string.Equals(path, ConfigFilePath, StringComparison.OrdinalIgnoreCase));
-    }
 }

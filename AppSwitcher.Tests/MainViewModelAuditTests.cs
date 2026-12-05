@@ -135,6 +135,22 @@ public class MainViewModelAuditTests
         Assert.All(entries, entry => Assert.Contains("Group: Operations", entry.Details));
     }
 
+    [Fact]
+    public async Task Refused_External_Pin_Change_Is_Written_Back_So_It_Cannot_Load_At_The_Next_Start()
+    {
+        var hash = new SecurityService().HashPassword("1234");
+        var configService = new TestConfigService();
+        using var harness = await CreateHarnessAsync(new ConfigRoot { Settings = new AppSettings { AdminPasswordHash = hash } }, configService);
+
+        var saves = 0;
+        configService.BeforeSave = () => { saves++; return Task.CompletedTask; };
+        await harness.ViewModel.ApplyHotReloadedConfigAsync(new ConfigRoot { Settings = new AppSettings { AdminPasswordHash = "" } });
+
+        Assert.Equal(1, saves);
+        Assert.Equal(hash, harness.ViewModel.Settings.AdminPasswordHash);
+        Assert.Equal(hash, configService.LastSavedConfig!.Settings.AdminPasswordHash);
+    }
+
     public static async Task<TestHarness> CreateHarnessAsync(
         ConfigRoot? initialConfig = null,
         TestConfigService? configService = null)
@@ -159,7 +175,6 @@ public class MainViewModelAuditTests
             NullLogger<SchedulerService>.Instance,
             processHelper,
             lifecycleService,
-            watchdog,
             notificationService);
         var kioskService = new KioskService(
             NullLogger<KioskService>.Instance,
@@ -256,7 +271,7 @@ public class MainViewModelAuditTests
 
         public override List<ConfigService.ConfigBackupInfo> GetBackups() => [];
 
-        public override async Task SaveAsync(ConfigRoot config)
+        public override async Task SaveAsync(ConfigRoot config, bool createBackup = true)
         {
             if (BeforeSave != null) await BeforeSave();
             if (FailSave) throw new IOException("Test storage is unavailable.");

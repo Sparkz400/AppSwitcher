@@ -147,10 +147,11 @@ internal static partial class Program
         _ = window.Dispatcher.InvokeAsync(async () =>
         {
             await Render();
-            var picker = Application.Current.Windows.OfType<OpenWindowPicker>().Single();
-            try { Check(picker.Owner == window, "Window picker belongs to the settings editor"); }
+            OpenWindowPicker? picker = null;
+            // A picker that never opens must fail the check, not leave it waiting forever.
+            try { picker = Application.Current.Windows.OfType<OpenWindowPicker>().Single(); Check(picker.Owner == window, "Window picker belongs to the settings editor"); }
             catch (Exception ex) { closed.TrySetException(ex); }
-            finally { picker.Close(); closed.TrySetResult(); }
+            finally { picker?.Close(); closed.TrySetResult(); }
         });
         settings.AddFromOpenWindowCommand.Execute(null);
         await closed.Task;

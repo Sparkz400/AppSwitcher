@@ -175,14 +175,6 @@ public partial class App : Application
         var mainVm = _serviceProvider.GetRequiredService<MainViewModel>();
         await mainVm.InitializeAsync();
 
-        if (args.Contains("--reset-pin", StringComparer.OrdinalIgnoreCase))
-        {
-            mainVm.Settings.AdminPasswordHash = "";
-            await mainVm.SaveConfigAsync();
-            MessageBox.Show(LocalizationService.T("Msg_PinReset"), "AppSwitcher",
-                MessageBoxButton.OK, MessageBoxImage.Information);
-        }
-
         var mainWindow = _serviceProvider.GetRequiredService<MainWindow>();
         mainWindow.DataContext = mainVm;
         var positionCorrected = PositionWindow(mainWindow, mainVm.Settings);

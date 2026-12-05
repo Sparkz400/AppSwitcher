@@ -63,7 +63,7 @@ public partial class PathToIconConverter : IMultiValueConverter
     private static ImageSource? LoadExecutableIcon(string? inputPath)
     {
         if (string.IsNullOrWhiteSpace(inputPath)) return null;
-        var fullPath = ResolvePath(inputPath);
+        var fullPath = ProcessHelper.ResolveExistingExecutable(inputPath);
         return string.IsNullOrEmpty(fullPath) || !File.Exists(fullPath) ? null : GetIconFromPath(fullPath);
     }
 
@@ -77,32 +77,6 @@ public partial class PathToIconConverter : IMultiValueConverter
         {
             _iconCache.TryRemove(evictKey, out _);
         }
-    }
-
-    private static string? ResolvePath(string fileName)
-    {
-        if (File.Exists(fileName)) return Path.GetFullPath(fileName);
-
-        if (!Path.HasExtension(fileName)) fileName += ".exe";
-
-        var values = Environment.GetEnvironmentVariable("PATH");
-        if (values != null)
-        {
-            foreach (var path in values.Split(Path.PathSeparator))
-            {
-                try
-                {
-                    var fullPath = Path.Combine(path, fileName);
-                    if (File.Exists(fullPath)) return fullPath;
-                }
-                catch
-                {
-                    // Invalid PATH entry, skip
-                }
-            }
-        }
-
-        return null;
     }
 
 

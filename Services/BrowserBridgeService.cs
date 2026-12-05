@@ -17,7 +17,7 @@ public sealed class BrowserBridgeService : IDisposable
     private readonly CancellationTokenSource _shutdown = new();
     private readonly ConcurrentDictionary<Guid, Connection> _clients = new();
     private readonly BoundedOperationGates _gates = new();
-    private readonly ConcurrentDictionary<string, DateTime> _bootstraps = new();
+    private readonly ConcurrentDictionary<string, TimeSpan> _bootstraps = new();
     private readonly BrowserOwnershipStore? _ownership;
     private readonly Task _listener;
     private readonly string _pipeName;
@@ -147,7 +147,13 @@ public sealed class BrowserBridgeService : IDisposable
                 store.Put(owner); // The close request never left; Closing would block every later click.
                 throw Failure("ConnectionUnavailable");
             }
-            if (reply.Code != "Closed") throw Failure(reply.Code);
+            if (reply.Code != "Closed")
+            {
+                // The browser answered and kept the website (still restoring, unknown to it, or the page refused to close).
+                // Closing would refuse every later click and hide the website, so keep the previous phase.
+                store.Put(owner);
+                throw Failure(reply.Code);
+            }
             store.Put(owner with { Phase = "Closed" });
         }
         finally { gate.Release(); }
@@ -179,18 +185,20 @@ public sealed class BrowserBridgeService : IDisposable
         if (MatchingConnections(app.Browser, app.BrowserProfileId).Length > 0) return GetConnection(app.Browser, app.BrowserProfileId);
         // Only bootstrap a browser that is not running; never relaunch an unresponsive existing browser.
         var processes = Process.GetProcessesByName(BrowserForeground.ProcessName(app.Browser));
-        var running = processes.Length > 0;
+        var running = processes.Any(ProcessHelper.IsInCurrentSession);
         foreach (var process in processes) process.Dispose();
         var bootstrapKey = $"{app.Browser}:{app.BrowserProfileId}";
+        // A wrong folder (e.g. Chrome's "User Data" itself) would start a different profile and wait 15 s for nothing.
+        if (!running && !string.IsNullOrWhiteSpace(app.BrowserProfileDirectory) && !IsStartableProfile(app.Browser, app.BrowserProfileDirectory))
+            throw Failure("ProfileDirectoryInvalid");
         lock (_bootstrapGate)
         {
-            if (!running && !string.IsNullOrWhiteSpace(app.BrowserProfileDirectory) &&
-                Directory.Exists(app.BrowserProfileDirectory) && File.Exists(app.BrowserExecutablePath) &&
-                (!_bootstraps.TryGetValue(bootstrapKey, out var previous) || DateTime.UtcNow - previous > TimeSpan.FromSeconds(30)))
+            if (!running && !string.IsNullOrWhiteSpace(app.BrowserProfileDirectory) && File.Exists(app.BrowserExecutablePath) &&
+                (!_bootstraps.TryGetValue(bootstrapKey, out var previous) || Monotonic.Now - previous > TimeSpan.FromSeconds(30)))
             {
-                foreach (var expired in _bootstraps.Where(entry => DateTime.UtcNow - entry.Value > TimeSpan.FromSeconds(30)))
+                foreach (var expired in _bootstraps.Where(entry => Monotonic.Now - entry.Value > TimeSpan.FromSeconds(30)))
                     _bootstraps.TryRemove(expired);
-                _bootstraps[bootstrapKey] = DateTime.UtcNow;
+                _bootstraps[bootstrapKey] = Monotonic.Now;
                 var start = new ProcessStartInfo(app.BrowserExecutablePath) { UseShellExecute = false };
                 foreach (var argument in ProfileArguments(app.Browser, app.BrowserProfileDirectory)) start.ArgumentList.Add(argument);
                 using var launched = Process.Start(start);
@@ -202,6 +210,15 @@ public sealed class BrowserBridgeService : IDisposable
             if (MatchingConnections(app.Browser, app.BrowserProfileId).Length > 0) return GetConnection(app.Browser, app.BrowserProfileId);
         }
         throw Failure("ConnectionUnavailable");
+    }
+
+    /// <summary>Chromium profiles sit inside a user-data folder that holds "Local State"; Firefox takes the profile folder itself.</summary>
+    internal static bool IsStartableProfile(BrowserKind browser, string directory)
+    {
+        if (!Directory.Exists(directory)) return false;
+        if (browser == BrowserKind.Firefox) return true;
+        var userData = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory)));
+        return userData != null && File.Exists(Path.Combine(userData, "Local State"));
     }
 
     internal static string[] ProfileArguments(BrowserKind browser, string directory)
@@ -270,14 +287,14 @@ public sealed class BrowserBridgeService : IDisposable
     {
         private readonly ConcurrentDictionary<string, TaskCompletionSource<BrowserReply>> _pending = new();
         private readonly SemaphoreSlim _writer = new(1, 1);
-        private long _lastSeen = DateTime.UtcNow.Ticks;
+        private long _lastSeen = Environment.TickCount64;
         private int _disposed;
         public string ExtensionVersion { get; set; } = "";
         public BrowserKind Browser { get; } = browser;
         public string ProfileId { get; } = profileId;
         public string Name { get; } = name;
         public ConcurrentDictionary<string, BrowserTabState> States { get; } = new();
-        public bool Alive => Volatile.Read(ref _disposed) == 0 && DateTime.UtcNow - new DateTime(Interlocked.Read(ref _lastSeen), DateTimeKind.Utc) < TimeSpan.FromSeconds(20);
+        public bool Alive => Volatile.Read(ref _disposed) == 0 && Environment.TickCount64 - Interlocked.Read(ref _lastSeen) < 20_000;
         public async Task<BrowserReply> RequestAsync(BrowserRequest request, CancellationToken ct)
         {
             if (request.Focus) BrowserForeground.Allow(browserProcessId);
@@ -303,7 +320,7 @@ public sealed class BrowserBridgeService : IDisposable
             while (await BrowserWire.ReadAsync(pipe, shutdown).ConfigureAwait(false) is { } message)
             {
                 if (message.Protocol != 1) throw new InvalidDataException("Browser protocol mismatch.");
-                Interlocked.Exchange(ref _lastSeen, DateTime.UtcNow.Ticks);
+                Interlocked.Exchange(ref _lastSeen, Environment.TickCount64);
                 if (message.Type == "reply" && message.RequestId != null && message.Reply != null && _pending.TryGetValue(message.RequestId, out var pending))
                     pending.TrySetResult(message.Reply);
                 else if (message.Type == "state" && message.States != null)

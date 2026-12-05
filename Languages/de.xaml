@@ -43,6 +43,7 @@
     <sys:String x:Key="Browser_Executable">Browser-Programm</sys:String>
     <sys:String x:Key="Browser_ProfileDirectory">Profilordner</sys:String>
     <sys:String x:Key="Browser_SetupHint">Einrichten bereitet die Windows-Verbindung vor und führt durch die Erweiterungsinstallation.</sys:String>
+    <sys:String x:Key="Browser_ProfileDirectoryInvalid">Der eingestellte Browser-Profilordner ist kein Profil. Wählen Sie bei Chrome oder Edge den Profilordner innerhalb von „User Data“ (zum Beispiel „Default“), nicht „User Data“ selbst.</sys:String>
     <sys:String x:Key="Browser_ConnectionUnavailable">Das zugeordnete Browserprofil ist nicht verbunden. Öffnen Sie das Profil und prüfen Sie Erweiterung und nativen Host. Es wurde kein doppelter Tab geöffnet.</sys:String>
     <sys:String x:Key="Browser_Recovering">Der Browser muss den vorhandenen Tab wiederherstellen oder zuordnen. Lassen Sie die AppSwitcher-Gruppe unverändert. Solange der Zustand unklar ist, wird kein Ersatz geöffnet.</sys:String>
     <sys:String x:Key="Browser_IdentityConflict">Mehrere Tabs oder eine veränderte Gruppe verhindern die eindeutige Zuordnung. Stellen Sie die ursprüngliche AppSwitcher-Gruppe wieder her. Kein Tab wurde ausgewählt oder erstellt.</sys:String>
@@ -154,11 +155,11 @@
     <!-- Tooltips -->
 
     <!-- Notifications / Messages (used from C#) -->
-    <sys:String x:Key="Msg_PinReset">Admin-PIN wurde zurückgesetzt.</sys:String>
     <sys:String x:Key="Msg_KioskActivated">Kiosk-Modus aktiviert</sys:String>
     <sys:String x:Key="Msg_KioskDeactivated">Kiosk-Modus deaktiviert</sys:String>
     <sys:String x:Key="Msg_AutostartFailed">Autostart von {0} fehlgeschlagen: {1}</sys:String>
     <sys:String x:Key="Msg_LaunchFailed">Fehler beim Starten von {0}: {1}</sys:String>
+    <sys:String x:Key="Msg_ScheduledActionFailed">Geplante Aktion für {0} fehlgeschlagen: {1}</sys:String>
     <sys:String x:Key="Msg_StopFailed">Fehler beim Beenden von {0}: {1}</sys:String>
     <sys:String x:Key="Msg_StopStillRunning">die App läuft nach dem Beenden weiterhin</sys:String>
     <sys:String x:Key="Msg_LifecycleHookFailed">Lifecycle-Hook für {0} fehlgeschlagen ({1}): {2}</sys:String>
@@ -483,6 +484,7 @@
     <sys:String x:Key="Readiness_Seconds">Zeitlimit für Bereitschaft (Sekunden, 1–600)</sys:String>
     <sys:String x:Key="Readiness_Hint">Benötigte Apps müssen zuerst bereit sein. HTTP nutzt die URL unter Wiederherstellung.</sys:String>
     <sys:String x:Key="Readiness_Timeout">{0} war nach {1} Sekunden nicht bereit. Abhängige Anwendungen wurden nicht gestartet.</sys:String>
+    <sys:String x:Key="Readiness_Stopped">{0} wurde gestoppt, bevor es bereit war. Abhängige Anwendungen wurden nicht gestartet.</sys:String>
     <sys:String x:Key="Readiness_Invalid">Wählen Sie eine gültige Bereitschaftsprüfung und ein Zeitlimit von 1 bis 600 Sekunden. HTTP benötigt eine HTTP(S)-Health-URL ohne Zugangsdaten; Fensterbereitschaft benötigt eine native Anwendung.</sys:String>
     <sys:String x:Key="Maintenance_Active">Automatische Aktionen pausiert · noch {0} Min.</sys:String>
     <sys:String x:Key="Maintenance_Inactive">Automatische Aktionen aktiviert</sys:String>
@@ -650,7 +652,7 @@
     <sys:String x:Key="Recovery_Title">Konfiguration wiederherstellen</sys:String>
     <sys:String x:Key="Recovery_Explanation">AppSwitcher konnte die Einstellungen nicht laden. Es wurden keine verwalteten Anwendungen gestartet. Prüfen Sie eine Sicherung, um die Konfiguration wiederherzustellen.</sys:String>
     <sys:String x:Key="Recovery_Backups">Verfügbare Sicherungen</sys:String>
-    <sys:String x:Key="Recovery_SelectBackup">Wählen Sie eine Sicherung. Falls eingerichtet, benötigen Sie deren Administrator-PIN.</sys:String>
+    <sys:String x:Key="Recovery_SelectBackup">Wählen Sie eine Sicherung. Sie benötigen die neueste Administrator-PIN aus den Sicherungen; die wiederhergestellte Konfiguration behält sie.</sys:String>
     <sys:String x:Key="Recovery_NoBackups">Keine Sicherungen gefunden. Öffnen Sie den Konfigurationsordner, um die Datei zu prüfen oder zu reparieren. Starten Sie AppSwitcher anschließend erneut.</sys:String>
     <sys:String x:Key="Recovery_OpenFolder">Ordner öffnen</sys:String>
     <sys:String x:Key="Recovery_Review">Prüfen und wiederherstellen</sys:String>

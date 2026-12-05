@@ -102,7 +102,7 @@ public class ConfigValidationService
 
             if (!app.IsWebsite && !string.IsNullOrWhiteSpace(app.Path))
             {
-                var resolved = ResolveExecutablePath(app.Path);
+                var resolved = ProcessHelper.ResolveExistingExecutable(app.Path);
                 if (resolved == null)
                     result.AddWarning(appName, LocalizationService.T("Diag_ExeNotFound", app.Path));
             }
@@ -406,37 +406,6 @@ public class ConfigValidationService
             return app.Path.Trim();
 
         return LocalizationService.T("Msg_NewApp");
-    }
-
-    private static string? ResolveExecutablePath(string configuredPath)
-    {
-        if (Path.IsPathRooted(configuredPath) && File.Exists(configuredPath))
-            return configuredPath;
-        if (File.Exists(configuredPath))
-            return Path.GetFullPath(configuredPath);
-
-        var fileName = Path.HasExtension(configuredPath) ? configuredPath : $"{configuredPath}.exe";
-        var pathEntries = Environment.GetEnvironmentVariable("PATH")?
-            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
-        if (pathEntries == null)
-            return null;
-
-        foreach (var dir in pathEntries)
-        {
-            try
-            {
-                var candidate = Path.Combine(dir, fileName);
-                if (File.Exists(candidate))
-                    return candidate;
-            }
-            catch
-            {
-                // Ignore malformed PATH entries while validating.
-            }
-        }
-
-        return null;
     }
 
     private static void ValidateHook(

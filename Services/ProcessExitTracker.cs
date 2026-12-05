@@ -12,6 +12,8 @@ internal sealed class ProcessExitTracker : IDisposable
     {
         public Dictionary<int, (SafeProcessHandle Handle, DateTime StartTime)> Processes { get; } = [];
         public ProcessExitKind LastExit { get; set; }
+        // The oldest process (the app's main one) can crash while its helpers live on; keep that crash until all are gone.
+        public bool RootCrashed { get; set; }
     }
     private readonly Dictionary<string, Target> _targets = [];
     private readonly object _gate = new();
@@ -25,18 +27,22 @@ internal sealed class ProcessExitTracker : IDisposable
             {
                 if (target.Processes.Count == 0) return;
                 var outcomes = target.Processes.Values.Select(ReadExit).ToArray();
-                target.LastExit = outcomes.Contains(ProcessExitKind.Unexpected) ? ProcessExitKind.Unexpected
+                target.LastExit = target.RootCrashed || outcomes.Contains(ProcessExitKind.Unexpected) ? ProcessExitKind.Unexpected
                     : outcomes.All(result => result == ProcessExitKind.Normal) ? ProcessExitKind.Normal : ProcessExitKind.Unknown;
                 foreach (var process in target.Processes.Values) process.Handle.Dispose();
                 target.Processes.Clear();
+                target.RootCrashed = false;
                 return;
             }
 
             target.LastExit = ProcessExitKind.Unknown;
             var ids = matches.Select(process => process.Id).ToHashSet();
+            var rootStart = target.Processes.Count == 0 ? default : target.Processes.Values.Min(process => process.StartTime);
             foreach (var id in target.Processes.Keys.Where(id => !ids.Contains(id)).ToArray())
             {
-                target.Processes[id].Handle.Dispose();
+                var departed = target.Processes[id];
+                if (departed.StartTime == rootStart && ReadExit(departed) == ProcessExitKind.Unexpected) target.RootCrashed = true;
+                departed.Handle.Dispose();
                 target.Processes.Remove(id);
             }
             foreach (var match in matches)

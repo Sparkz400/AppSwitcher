@@ -118,6 +118,33 @@ public class BrowserIntegrationTests
     }
 
     [Fact]
+    public async Task Close_The_Browser_Refuses_Keeps_The_Website_Usable()
+    {
+        using var temp = new TempDirectory();
+        var pipe = $"AppSwitcher.Tests.{Guid.NewGuid():N}";
+        var app = Website();
+        var journal = Path.Combine(temp.Path, "ownership.json");
+        var created = false;
+        BrowserReply Respond(BrowserRequest request)
+        {
+            if (request.Action == "inspect") return created ? new("Present", "Present") : new("Absent", "Absent");
+            if (request.Action == "close") return new("Recovering", "Unknown");
+            if (!request.AllowCreate) return new("ActivatedExisting", "Present");
+            created = true;
+            return new("CreatedNew", "Present");
+        }
+        using var bridge = new BrowserBridgeService(NullLogger<BrowserBridgeService>.Instance, journal, pipe);
+        using var browser = await FakeBrowser.ConnectAsync(pipe, app, Respond);
+        await WaitForProfile(bridge);
+        Assert.Equal(AppLaunchKind.StartedNewProcess, (await bridge.OpenAsync(app, true, null, default)).Kind);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => bridge.CloseAsync(app, default));
+
+        Assert.Equal("Active", new BrowserOwnershipStore(journal).Get(app.AppId)!.Phase);
+        Assert.Equal(AppLaunchKind.ActivatedExisting, (await bridge.OpenAsync(app, true, null, default)).Kind);
+    }
+
+    [Fact]
     public async Task Unsent_Create_Request_Returns_To_Reserved_And_Can_Be_Retried()
     {
         using var temp = new TempDirectory();
@@ -145,6 +172,18 @@ public class BrowserIntegrationTests
     public void Chromium_Profile_Path_Splits_Into_User_Data_And_Profile_Name(string directory) =>
         Assert.Equal([@"--user-data-dir=C:\Users\A\AppData\Local\Google\Chrome\User Data", "--profile-directory=Default"],
             BrowserBridgeService.ProfileArguments(BrowserKind.Chrome, directory));
+
+    [Fact]
+    public void Chromium_User_Data_Folder_Itself_Is_Not_A_Startable_Profile()
+    {
+        using var temp = new TempDirectory();
+        var userData = Path.Combine(temp.Path, "User Data");
+        Directory.CreateDirectory(Path.Combine(userData, "Default"));
+        File.WriteAllText(Path.Combine(userData, "Local State"), "{}");
+        Assert.True(BrowserBridgeService.IsStartableProfile(BrowserKind.Chrome, Path.Combine(userData, "Default")));
+        Assert.False(BrowserBridgeService.IsStartableProfile(BrowserKind.Edge, userData));
+        Assert.True(BrowserBridgeService.IsStartableProfile(BrowserKind.Firefox, userData));
+    }
 
     [Fact]
     public async Task Activation_Cannot_Reserve_Or_Create_A_Tab()
