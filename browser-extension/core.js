@@ -243,7 +243,11 @@
       await this.save(record);
       // Closing the page first preserves the anchor if a beforeunload prompt blocks closure.
       await this.api.tabs.remove(found.primary.id);
-      if (await this.api.tabs.get(found.primary.id).catch(() => null)) return this.reply("Recovering", "Unknown");
+      if (await this.api.tabs.get(found.primary.id).catch(() => null)) {
+        // The page refused to close ("Leave site?" answered with Stay): it is still open and ours, so later opens must work.
+        await this.save({ ...record, phase: "open" });
+        return this.reply("Recovering", "Unknown");
+      }
       if (found.anchor) await this.api.tabs.remove(found.anchor.id);
       await this.save({ ...record, phase: "closed" });
       return this.reply("Closed", "Absent");
