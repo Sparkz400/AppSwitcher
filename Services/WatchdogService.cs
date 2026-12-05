@@ -15,6 +15,8 @@ public class WatchdogService : IDisposable
 {
     private static readonly TimeSpan FailureWindow = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan ExpectedStopWindow = TimeSpan.FromSeconds(15);
+    // A watchdog launch the process check never saw running counts as another crash after this long.
+    private static readonly TimeSpan StartupGrace = TimeSpan.FromSeconds(5);
     private readonly ILogger<WatchdogService> _logger;
     private readonly ProcessHelper _processHelper;
     private readonly IAppLifecycleService _appLifecycleService;
@@ -26,12 +28,7 @@ public class WatchdogService : IDisposable
     private readonly ConcurrentDictionary<string, bool> _pausedStops = new();
     private readonly ConcurrentDictionary<string, RestartState> _restartStates = new();
     private readonly ConcurrentDictionary<string, CrashStats> _crashStats = new();
-    private readonly ConcurrentDictionary<string, DateTime> _expectedStops = new();
-
-    /// <summary>
-    /// Raised when an app exhausts all restart attempts. Subscribers can use this for persistent alerts.
-    /// </summary>
-    public event Action<AppItem>? MaxRestartsExhausted;
+    private readonly ConcurrentDictionary<string, long> _expectedStops = new();
 
     public WatchdogService(
         ILogger<WatchdogService> logger,
@@ -67,7 +64,7 @@ public class WatchdogService : IDisposable
     public void ExpectStop(AppProcessTarget target)
     {
         if (!string.IsNullOrWhiteSpace(target.Path))
-            _expectedStops[target.Key] = UtcNow.Add(ExpectedStopWindow);
+            _expectedStops[target.Key] = _timeProvider.GetTimestamp();
     }
 
     public bool IsStopExpected(AppProcessTarget target)
@@ -75,10 +72,10 @@ public class WatchdogService : IDisposable
         if (string.IsNullOrWhiteSpace(target.Path))
             return false;
 
-        if (!_expectedStops.TryGetValue(target.Key, out var expiresAt))
+        if (!_expectedStops.TryGetValue(target.Key, out var expectedAt))
             return false;
 
-        if (expiresAt < UtcNow)
+        if (_timeProvider.GetElapsedTime(expectedAt) > ExpectedStopWindow)
         {
             _expectedStops.TryRemove(target.Key, out _);
             return false;
@@ -105,7 +102,7 @@ public class WatchdogService : IDisposable
             ConsumeExpectedStop(target);
             _pausedStops.TryRemove(key, out _);
             if (_restartStates.TryGetValue(key, out var stopped))
-                lock (stopped) { stopped.NextRestartAtUtc = null; stopped.PendingAttemptNumber = 0; }
+                lock (stopped) { stopped.NextRestartAt = null; stopped.PendingAttemptNumber = 0; stopped.LaunchedAt = null; }
             return;
         }
         if (_maintenance?.IsPaused == true)
@@ -117,7 +114,7 @@ public class WatchdogService : IDisposable
         wasRunning |= _pausedStops.TryRemove(key, out _);
         using var automatic = CancellationTokenSource.CreateLinkedTokenSource(ct, _maintenance?.AutomaticToken ?? CancellationToken.None);
         ct = automatic.Token;
-        var now = UtcNow;
+        var now = _timeProvider.GetTimestamp();
 
         if (isRunningNow)
         {
@@ -125,12 +122,26 @@ public class WatchdogService : IDisposable
             {
                 lock (runningState)
                 {
-                    runningState.NextRestartAtUtc = null;
+                    runningState.NextRestartAt = null;
                     runningState.PendingAttemptNumber = 0;
+                    runningState.LaunchedAt = null;
                 }
             }
 
             return;
+        }
+
+        // A restarted app that died before any process check saw it running is a failed start: count it as a crash.
+        if (!wasRunning && _restartStates.TryGetValue(key, out var launched))
+        {
+            lock (launched)
+            {
+                if (launched.LaunchedAt is { } launchedAt && _timeProvider.GetElapsedTime(launchedAt, now) >= StartupGrace)
+                {
+                    launched.LaunchedAt = null;
+                    wasRunning = true;
+                }
+            }
         }
 
         if (wasRunning && !isRunningNow)
@@ -151,24 +162,25 @@ public class WatchdogService : IDisposable
             {
                 state.Target = target;
                 PruneExpiredAttempts(state, now);
-                state.NextRestartAtUtc = null;
+                state.NextRestartAt = null;
                 state.PendingAttemptNumber = 0;
+                state.LaunchedAt = null;
 
                 if (!state.CircuitOpen)
                 {
-                    if (state.RestartAttemptTimestampsUtc.Count >= app.MaxRestarts)
+                    if (state.RestartAttemptTimestamps.Count >= app.MaxRestarts)
                     {
                         state.CircuitOpen = true;
-                        state.CircuitOpenAttemptCount = state.RestartAttemptTimestampsUtc.Count;
-                        state.CircuitOpenedAtUtc = now;
+                        state.CircuitOpenAttemptCount = state.RestartAttemptTimestamps.Count;
+                        state.CircuitOpenedAtUtc = UtcNow;
                         openedCircuit = true;
                     }
                     else
                     {
-                        attemptNumber = state.RestartAttemptTimestampsUtc.Count + 1;
+                        attemptNumber = state.RestartAttemptTimestamps.Count + 1;
                         backoffSeconds = CalculateBackoffSeconds(attemptNumber);
                         state.PendingAttemptNumber = attemptNumber;
-                        state.NextRestartAtUtc = now.AddSeconds(backoffSeconds);
+                        state.NextRestartAt = now + (long)(backoffSeconds * _timeProvider.TimestampFrequency);
                         scheduledRestart = true;
                     }
                 }
@@ -194,7 +206,6 @@ public class WatchdogService : IDisposable
                 _notifications.Show(
                     LocalizationService.T("Msg_MaxRestartsExhausted", app.Name, app.MaxRestarts),
                     NotificationType.Error);
-                MaxRestartsExhausted?.Invoke(app);
             }
         }
 
@@ -209,16 +220,16 @@ public class WatchdogService : IDisposable
             pending.Target = target;
             PruneExpiredAttempts(pending, now);
 
-            if (pending.CircuitOpen || pending.NextRestartAtUtc == null || now < pending.NextRestartAtUtc.Value)
+            if (pending.CircuitOpen || pending.NextRestartAt == null || now < pending.NextRestartAt.Value)
                 return;
 
             pendingAttemptNumber = pending.PendingAttemptNumber > 0
                 ? pending.PendingAttemptNumber
-                : pending.RestartAttemptTimestampsUtc.Count + 1;
+                : pending.RestartAttemptTimestamps.Count + 1;
 
-            pending.NextRestartAtUtc = null;
+            pending.NextRestartAt = null;
             pending.PendingAttemptNumber = 0;
-            pending.RestartAttemptTimestampsUtc.Add(now);
+            pending.RestartAttemptTimestamps.Add(now);
             shouldRestart = true;
         }
 
@@ -231,6 +242,7 @@ public class WatchdogService : IDisposable
             IncrementRestartCount(target);
             _crashHistory.RecordRestart(app.Name, app.Path, pendingAttemptNumber);
             await _appLifecycleService.LaunchAsync(app, ct);
+            lock (pending) pending.LaunchedAt = _timeProvider.GetTimestamp();
             _logger.LogInformation("Watchdog restarted {Name} (attempt {Count})", app.Name, pendingAttemptNumber);
         }
         catch (OperationCanceledException)
@@ -258,25 +270,31 @@ public class WatchdogService : IDisposable
 
         lock (state)
         {
-            PruneExpiredAttempts(state, UtcNow);
+            var now = _timeProvider.GetTimestamp();
+            PruneExpiredAttempts(state, now);
 
             var attemptCount = state.CircuitOpen
                 ? state.CircuitOpenAttemptCount
                 : state.PendingAttemptNumber > 0
                     ? state.PendingAttemptNumber
-                    : state.RestartAttemptTimestampsUtc.Count;
+                    : state.RestartAttemptTimestamps.Count;
 
             return new WatchdogStatus(
                 state.CircuitOpen,
                 state.CircuitOpen,
-                state.NextRestartAtUtc,
+                state.NextRestartAt is { } next ? UtcNow + _timeProvider.GetElapsedTime(now, next) : null,
                 attemptCount);
         }
     }
 
     public void AcknowledgeCircuit(AppProcessTarget target)
     {
-        ResetCount(target);
+        if (string.IsNullOrWhiteSpace(target.Path))
+            return;
+
+        _restartStates.TryRemove(target.Key, out _);
+        _expectedStops.TryRemove(target.Key, out _);
+        PersistOpenCircuits();
     }
 
     /// <summary>
@@ -299,20 +317,11 @@ public class WatchdogService : IDisposable
         return (0, 0);
     }
 
-    public void ResetCount(AppProcessTarget target)
-    {
-        if (string.IsNullOrWhiteSpace(target.Path))
-            return;
-
-        _restartStates.TryRemove(target.Key, out _);
-        _expectedStops.TryRemove(target.Key, out _);
-        PersistOpenCircuits();
-    }
-
     public void Dispose()
     {
     }
 
+    // Wall-clock time only for display and the persisted circuit time; durations use monotonic timestamps.
     private DateTime UtcNow => _timeProvider.GetUtcNow().UtcDateTime;
     // "Crashes today" follows the operator's shift day, not the UTC date.
     private DateTime LocalToday => _timeProvider.GetLocalNow().Date;
@@ -349,14 +358,8 @@ public class WatchdogService : IDisposable
         stats.LastResetDate = today;
     }
 
-    private static void PruneExpiredAttempts(RestartState state, DateTime now)
-    {
-        if (state.RestartAttemptTimestampsUtc.Count == 0)
-            return;
-
-        var cutoff = now - FailureWindow;
-        state.RestartAttemptTimestampsUtc.RemoveAll(timestamp => timestamp < cutoff);
-    }
+    private void PruneExpiredAttempts(RestartState state, long now) =>
+        state.RestartAttemptTimestamps.RemoveAll(timestamp => _timeProvider.GetElapsedTime(timestamp, now) > FailureWindow);
 
     private static int CalculateBackoffSeconds(int attemptNumber)
     {
@@ -420,8 +423,9 @@ public class WatchdogService : IDisposable
     private class RestartState
     {
         public AppProcessTarget Target;
-        public List<DateTime> RestartAttemptTimestampsUtc { get; } = [];
-        public DateTime? NextRestartAtUtc;
+        public List<long> RestartAttemptTimestamps { get; } = [];
+        public long? NextRestartAt;
+        public long? LaunchedAt;
         public int PendingAttemptNumber;
         public bool CircuitOpen;
         public int CircuitOpenAttemptCount;

@@ -8,6 +8,7 @@ New-Item -ItemType Directory -Path $checkPath -Force | Out-Null
 $checkIdentity = 'AppSwitcher checks ' + [Guid]::NewGuid().ToString('N')
 $checkIdentity | Set-Content -LiteralPath (Join-Path $checkPath 'check-identity.txt') -Encoding utf8NoBOM
 node (Join-Path $PSScriptRoot 'build-browser-extension.mjs')
+if ($LASTEXITCODE -ne 0) { throw 'Extension packaging failed.' }
 dotnet build (Join-Path $repoPath 'AppSwitcher.BrowserHost\AppSwitcher.BrowserHost.csproj') -v minimal
 if ($LASTEXITCODE -ne 0) { throw 'Host build failed.' }
 $hostPath = Join-Path $repoPath 'AppSwitcher.BrowserHost\bin\Debug\net10.0-windows\AppSwitcher.BrowserHost.exe'

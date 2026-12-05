@@ -315,7 +315,9 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         if (sender is not AppItem app)
             return;
 
-        if (e.PropertyName == nameof(AppItem.TargetKind) && app.IsWebsite)
+        // A restore sets every saved field itself; re-running rename and website clean-up on it would corrupt the restored data.
+        var restoring = _mainVm.IsRestoringConfig;
+        if (!restoring && e.PropertyName == nameof(AppItem.TargetKind) && app.IsWebsite)
         {
             app.Args = "";
             app.MemoryThresholdMB = 0;
@@ -333,7 +335,8 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         if (e.PropertyName == nameof(AppItem.Name))
         {
             var previousName = _trackedAppNames.GetValueOrDefault(app, "");
-            if (!string.IsNullOrWhiteSpace(app.Name) && !string.Equals(previousName, app.Name, StringComparison.Ordinal)
+            if (restoring) _trackedAppNames[app] = app.Name;
+            else if (!string.IsNullOrWhiteSpace(app.Name) && !string.Equals(previousName, app.Name, StringComparison.Ordinal)
                 && !Apps.Any(other => !ReferenceEquals(other, app) && string.Equals(other.Name.Trim(), app.Name.Trim(), StringComparison.OrdinalIgnoreCase)))
             {
                 _trackedAppNames[app] = app.Name;
@@ -342,7 +345,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
                     && string.Equals(item.DependsOn.Trim(), previousName.Trim(), StringComparison.OrdinalIgnoreCase)))
                     dependent.DependsOn = app.Name.Trim();
                 foreach (var position in Layouts.SelectMany(layout => layout.Positions).Where(position =>
-                    position.AppId == app.AppId || (string.IsNullOrEmpty(position.AppId) && position.AppName == previousName)))
+                    WorkspaceEditor.Covers(position, app.AppId, previousName)))
                 { position.AppId = app.AppId; position.AppName = app.Name; }
                 RefreshOperatorScopeEntries();
             }
@@ -595,14 +598,14 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         var deleted = SelectedApp;
         var dependents = Apps.Where(app => app.DependsOn.Trim().Equals(deleted.Name.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
         var affectedLayouts = Layouts.Where(layout => layout.AppIds.Contains(deleted.AppId)
-            || layout.Positions.Any(position => position.AppId == deleted.AppId || position.AppName == deleted.Name)).ToList();
+            || layout.Positions.Any(position => WorkspaceEditor.Covers(position, deleted.AppId, deleted.Name))).ToList();
         var details = LocalizationService.T("UI_DeleteReferences", string.Join(", ", dependents.Select(app => app.Name)), string.Join(", ", affectedLayouts.Select(layout => layout.Name)));
         if (!_mainVm.ConfirmOperation(LocalizationService.T("UI_DeleteAppConfirm", deleted.Name), details, destructive: true) || !_mainVm.CanAdminister) return;
         foreach (var dependent in dependents) dependent.DependsOn = "";
         foreach (var layout in affectedLayouts)
         {
             layout.AppIds.RemoveAll(id => id == deleted.AppId);
-            layout.Positions.RemoveAll(position => position.AppId == deleted.AppId || position.AppName == deleted.Name);
+            layout.Positions.RemoveAll(position => WorkspaceEditor.Covers(position, deleted.AppId, deleted.Name));
         }
         Settings.OperatorScope.RemoveAppName(deleted.Name);
         Apps.Remove(deleted);
@@ -687,13 +690,6 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     {
         if (CanEditApps && !string.IsNullOrEmpty(hex))
             Settings.FgColor = hex;
-    }
-
-    [RelayCommand]
-    private void SetBorderColor(string hex)
-    {
-        if (CanEditApps && !string.IsNullOrEmpty(hex))
-            Settings.BorderColor = hex;
     }
 
     private void SetAppColor(string hex)

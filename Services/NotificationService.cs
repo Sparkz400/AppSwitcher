@@ -9,7 +9,7 @@ public class NotificationService
     private readonly Queue<(string message, NotificationType type)> _queue = new();
     private bool _isShowing;
 
-    public void Show(string message, NotificationType type = NotificationType.Info)
+    public virtual void Show(string message, NotificationType type = NotificationType.Info)
     {
         UiDispatcher.TryBeginInvoke(() =>
         {

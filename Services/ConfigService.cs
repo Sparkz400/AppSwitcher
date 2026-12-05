@@ -85,9 +85,10 @@ public class ConfigService : IDisposable
         }
     }
 
-    public virtual Task SaveAsync(ConfigRoot config) => SaveCoreAsync(config);
+    /// <param name="createBackup">False for saves that only move, pin or rehash: they must not push real backups out.</param>
+    public virtual Task SaveAsync(ConfigRoot config, bool createBackup = true) => SaveCoreAsync(config, createBackup);
 
-    private async Task SaveCoreAsync(ConfigRoot config, Action? beforeSave = null)
+    private async Task SaveCoreAsync(ConfigRoot config, bool createBackup, Action? beforeSave = null)
     {
         await _saveLock.WaitAsync();
         string? tempPath = null;
@@ -96,7 +97,7 @@ public class ConfigService : IDisposable
             beforeSave?.Invoke();
             NormalizeConfig(config);
             EnsureConfigIsApplicable(config, "save");
-            CreateBackup(config.Settings.MaxConfigBackups);
+            if (createBackup) CreateBackup(config.Settings.MaxConfigBackups);
 
             config.Version = CurrentVersion;
             var json = JsonSerializer.Serialize(config, AppJsonOptions.Default);
@@ -125,7 +126,7 @@ public class ConfigService : IDisposable
 
             Interlocked.Exchange(
                 ref _watcherIgnoreUntilTicks,
-                DateTime.UtcNow.AddMilliseconds(WatcherSelfSaveSuppressMilliseconds).Ticks);
+                (Monotonic.Now + TimeSpan.FromMilliseconds(WatcherSelfSaveSuppressMilliseconds)).Ticks);
 
             File.Move(tempPath, ConfigFilePath, overwrite: true);
             tempPath = null;
@@ -296,6 +297,18 @@ public class ConfigService : IDisposable
 
     public sealed record BackupPreview(string FilePath, string Fingerprint, ConfigRoot Config);
 
+    /// <summary>
+    /// The PIN hashes of the newest readable backup that has an admin PIN. When the live file is damaged this is the
+    /// last known PIN; recovery asks for it and keeps it, so restoring an older backup without a PIN cannot drop it.
+    /// </summary>
+    internal async Task<(string Admin, string Operator)?> ReadNewestBackupPinsAsync()
+    {
+        foreach (var backup in GetBackups())
+            if (await ReadBackupPreviewAsync(backup.FilePath) is { } preview && !string.IsNullOrEmpty(preview.Config.Settings.AdminPasswordHash))
+                return (preview.Config.Settings.AdminPasswordHash, preview.Config.Settings.OperatorPasswordHash);
+        return null;
+    }
+
     public virtual async Task<BackupPreview?> ReadBackupPreviewAsync(string path)
     {
         try
@@ -312,6 +325,26 @@ public class ConfigService : IDisposable
         }
     }
 
+    /// <summary>
+    /// The creation time in a backup name: app_config_yyyyMMdd_HHmmss_fffffffZ_id.json. Earlier builds wrote local time
+    /// without the Z, which sorts wrong when daylight saving time ends; those names are read as local time.
+    /// </summary>
+    internal static DateTime BackupTimeUtc(string file)
+    {
+        var parts = Path.GetFileNameWithoutExtension(file).Split('_');
+        if (parts.Length >= 4 && DateTime.TryParseExact(parts[2] + parts[3], "yyyyMMddHHmmss", CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var parsed))
+        {
+            var fraction = parts.Length >= 5 ? parts[4] : "";
+            if (fraction.TrimEnd('Z') is { Length: 7 } ticks && long.TryParse(ticks, NumberStyles.None, CultureInfo.InvariantCulture, out var value))
+                parsed = parsed.AddTicks(value);
+            return fraction.EndsWith('Z')
+                ? DateTime.SpecifyKind(parsed, DateTimeKind.Utc)
+                : DateTime.SpecifyKind(parsed, DateTimeKind.Local).ToUniversalTime();
+        }
+        return File.GetLastWriteTimeUtc(file);
+    }
+
     public virtual List<ConfigBackupInfo> GetBackups()
     {
         var backups = new List<ConfigBackupInfo>();
@@ -320,20 +353,10 @@ public class ConfigService : IDisposable
         try
         {
             foreach (var file in Directory.GetFiles(BackupDirectory, "app_config_*.json")
-                         .OrderByDescending(f => f))
+                         .OrderByDescending(BackupTimeUtc))
             {
                 var info = new FileInfo(file);
-                // Parse timestamp from filename: app_config_yyyyMMdd_HHmmss.json
-                var name = Path.GetFileNameWithoutExtension(file);
-                var timestampStr = name.Replace("app_config_", "");
-                if (timestampStr.Length > 15) timestampStr = timestampStr[..15];
-                DateTime timestamp = DateTime.TryParseExact(timestampStr, "yyyyMMdd_HHmmss",
-                    System.Globalization.CultureInfo.InvariantCulture,
-                    System.Globalization.DateTimeStyles.None, out var parsed)
-                    ? parsed
-                    : info.LastWriteTime;
-
-                backups.Add(new ConfigBackupInfo(file, info.Name, timestamp, info.Length));
+                backups.Add(new ConfigBackupInfo(file, info.Name, BackupTimeUtc(file).ToLocalTime(), info.Length));
             }
         }
         catch (Exception ex)
@@ -352,7 +375,8 @@ public class ConfigService : IDisposable
             var preview = await ReadBackupPreviewAsync(backupPath);
             if (preview == null || (expectedFingerprint != null && preview.Fingerprint != expectedFingerprint)) return null;
             var config = preview.Config;
-            await SaveCoreAsync(config, () =>
+            // No rotating backup: the current file goes to recovery/ instead, so a damaged file never pushes out a good backup.
+            await SaveCoreAsync(config, createBackup: false, () =>
             {
                 beforeSave?.Invoke(config);
                 EnsureConfigIsApplicable(config, "restore");
@@ -426,12 +450,12 @@ public class ConfigService : IDisposable
         try
         {
             Directory.CreateDirectory(BackupDirectory);
-            var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss_fffffff", CultureInfo.InvariantCulture);
-            var backupPath = Path.Combine(BackupDirectory, $"app_config_{timestamp}_{Guid.NewGuid():N}.json");
+            var timestamp = DateTime.UtcNow.ToString("yyyyMMdd_HHmmss_fffffff", CultureInfo.InvariantCulture);
+            var backupPath = Path.Combine(BackupDirectory, $"app_config_{timestamp}Z_{Guid.NewGuid():N}.json");
             File.Copy(ConfigFilePath, backupPath, overwrite: false);
 
             var backups = Directory.GetFiles(BackupDirectory, "app_config_*.json")
-                .OrderByDescending(f => f)
+                .OrderByDescending(BackupTimeUtc)
                 .Skip(maxBackups)
                 .ToList();
 
@@ -507,7 +531,7 @@ public class ConfigService : IDisposable
 
     private bool ShouldIgnoreWatcherEvent()
     {
-        var nowTicks = DateTime.UtcNow.Ticks;
+        var nowTicks = Monotonic.Now.Ticks;
         if (nowTicks <= Interlocked.Read(ref _watcherIgnoreUntilTicks))
             return true;
 

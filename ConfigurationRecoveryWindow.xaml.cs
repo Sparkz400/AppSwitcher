@@ -35,12 +35,15 @@ public partial class ConfigurationRecoveryWindow : Window
             var preview = await _config.ReadBackupPreviewAsync(selected.FilePath);
             if (_closed) return;
             if (preview == null) { StatusText.Text = LocalizationService.T("Recovery_InvalidBackup"); return; }
-            if (!string.IsNullOrEmpty(preview.Config.Settings.AdminPasswordHash))
+            var pins = await _config.ReadNewestBackupPinsAsync();
+            if (_closed) return;
+            var adminHash = pins?.Admin ?? preview.Config.Settings.AdminPasswordHash;
+            if (!string.IsNullOrEmpty(adminHash))
             {
                 if (_security.RetryAfter > TimeSpan.Zero) { StatusText.Text = _security.AuthenticationFailureMessage; return; }
                 var pin = new PasswordDialog { Owner = this };
                 if (pin.ShowDialog() != true || _closed) return;
-                if (_security.GetAccessLevel(pin.Password, preview.Config.Settings.AdminPasswordHash, "") != AccessLevel.Admin)
+                if (_security.GetAccessLevel(pin.Password, adminHash, "") != AccessLevel.Admin)
                 { StatusText.Text = _security.AuthenticationFailureMessage; return; }
             }
             var confirm = new ConfirmationDialog(LocalizationService.T("Recovery_Confirm"),
@@ -49,7 +52,12 @@ public partial class ConfigurationRecoveryWindow : Window
             if (confirm.ShowDialog() != true || _closed) return;
             _writing = true;
             CloseButton.IsEnabled = false;
-            var restored = await _config.RestoreBackupAsync(selected.FilePath, expectedFingerprint: preview.Fingerprint);
+            var restored = await _config.RestoreBackupAsync(selected.FilePath, restoring =>
+            {
+                if (pins is not { } known) return;
+                restoring.Settings.AdminPasswordHash = known.Admin;
+                restoring.Settings.OperatorPasswordHash = known.Operator;
+            }, preview.Fingerprint);
             Restored = restored != null;
             StatusText.Text = LocalizationService.T(Restored ? "Recovery_Complete" : "Recovery_RestoreFailed");
         }

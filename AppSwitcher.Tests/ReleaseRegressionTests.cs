@@ -7,6 +7,24 @@ namespace AppSwitcher.Tests;
 public class ReleaseRegressionTests
 {
     [Fact]
+    public async Task BatchHookReceivesQuotedArgumentsFromAPathWithSpaces()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "AppSwitcher hook " + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var script = Path.Combine(root, "prep (1).cmd");
+            var output = Path.Combine(root, "out.txt");
+            await File.WriteAllTextAsync(script, "@echo %~1> \"%~dp0out.txt\"" + Environment.NewLine);
+            var argument = Path.Combine(root, "Data Files", "x.ini");
+            await new ProcessHookRunner().RunAsync(new AppItem { Name = "Synthetic", PreLaunchHookPath = script, PreLaunchHookArgs = $"\"{argument}\"" },
+                AppLifecycleHookStage.PreLaunch, CancellationToken.None);
+            Assert.Equal(argument, (await File.ReadAllTextAsync(output)).Trim());
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Fact]
     public async Task CancellingHookStopsOwnedScriptAndChild()
     {
         var root = Path.Combine(Path.GetTempPath(), "AppSwitcher-hook-" + Guid.NewGuid().ToString("N"));
@@ -120,6 +138,47 @@ public class ReleaseRegressionTests
         Assert.Equal("A", editor.Apps[0].Name);
         Assert.Equal("A", editor.Apps[1].DependsOn);
         Assert.False(editor.HasUnsavedChanges);
+    }
+
+    [Fact]
+    public async Task DiscardAfterReusingANameKeepsTheSavedScopeAndDependencies()
+    {
+        using var fixture = await MainViewModelAuditTests.CreateHarnessAsync(new ConfigRoot
+        {
+            Apps = [new() { Name = "W", Path = "w.exe", DependsOn = "B" }, new() { Name = "A", Path = "a.exe" }, new() { Name = "B", Path = "b.exe" }],
+            Settings = new() { OperatorScope = new() { AllowedAppNames = ["B"] } }
+        });
+        using var editor = new SettingsViewModel(fixture.ViewModel, fixture.ConfigService, new SecurityService(), fixture.NotificationService,
+            new ScreenLayoutService(NullLogger<ScreenLayoutService>.Instance, fixture.ProcessHelper),
+            new SessionTimeoutService(NullLogger<SessionTimeoutService>.Instance));
+        editor.Apps[2].Name = "D";
+        editor.Apps[1].Name = "B";
+        await editor.DiscardChangesAsync();
+        Assert.Equal(["W", "A", "B"], editor.Apps.Select(app => app.Name));
+        Assert.Equal(["B"], editor.Settings.OperatorScope.AllowedAppNames);
+        Assert.Equal("B", editor.Apps[0].DependsOn);
+        // Tracking follows the restored names, so a later rename still repairs references.
+        editor.Apps[2].Name = "E";
+        Assert.Equal(["E"], editor.Settings.OperatorScope.AllowedAppNames);
+    }
+
+    [Fact]
+    public async Task LegacyPositionsFollowRenameAndDeleteIgnoringCase()
+    {
+        using var fixture = await MainViewModelAuditTests.CreateHarnessAsync(new ConfigRoot
+        {
+            Apps = [new() { Name = "Panel", Path = "panel.exe" }, new() { Name = "Other", Path = "other.exe" }],
+            Layouts = [new() { Name = "Layout", Positions = [new() { AppName = "panel", Width = 800, Height = 600 }, new() { AppName = "other", Width = 800, Height = 600 }] }]
+        });
+        fixture.ViewModel.CurrentAccessLevel = AccessLevel.Admin;
+        using var editor = new SettingsViewModel(fixture.ViewModel, fixture.ConfigService, new SecurityService(), fixture.NotificationService,
+            new ScreenLayoutService(NullLogger<ScreenLayoutService>.Instance, fixture.ProcessHelper),
+            new SessionTimeoutService(NullLogger<SessionTimeoutService>.Instance));
+        editor.Apps[0].Name = "Renamed";
+        Assert.Equal("Renamed", editor.Layouts[0].Positions[0].AppName);
+        editor.SelectedApp = editor.Apps[1];
+        editor.DeleteAppCommand.Execute(null);
+        Assert.Single(editor.Layouts[0].Positions);
     }
 
     [Fact]

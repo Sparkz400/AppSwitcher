@@ -25,7 +25,7 @@ public class ConfigDiffServiceTests
             ]
         };
 
-        var summary = service.ComputeAndLog(oldConfig, newConfig);
+        var summary = service.Compute(oldConfig, newConfig).BuildSummary();
 
         Assert.False(string.IsNullOrWhiteSpace(summary));
     }

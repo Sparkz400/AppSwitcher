@@ -39,7 +39,7 @@ public class CrashHistoryService
                 using var writer = new StreamWriter(_crashLogPath, append: true);
                 if (needsHeader)
                     writer.WriteLine("Timestamp,AppName,AppPath,Event");
-                writer.WriteLine($"{DateTime.Now:yyyy-MM-dd HH:mm:ss},{EscapeCsv(appName)},{EscapeCsv(appPath)},{EscapeCsv(eventType)}");
+                writer.WriteLine($"{DateTime.Now:yyyy-MM-dd HH:mm:ss},{AuditLogService.EscapeCsv(appName)},{AuditLogService.EscapeCsv(appPath)},{AuditLogService.EscapeCsv(eventType)}");
             }
         }
         catch (Exception ex)
@@ -47,55 +47,4 @@ public class CrashHistoryService
             _logger.LogWarning(ex, "Failed to record {Event} for {App}", eventType, appName);
         }
     }
-
-    public List<CrashEntry> GetHistory(int maxEntries = 200)
-    {
-        var entries = new List<CrashEntry>();
-        if (maxEntries <= 0) return entries;
-        maxEntries = Math.Min(maxEntries, 5000);
-
-        try
-        {
-            lock (_sync)
-            {
-                for (var archive = 0; archive <= AuditLogService.RetainedArchives && entries.Count < maxEntries; archive++)
-                {
-                    var path = archive == 0 ? _crashLogPath : $"{_crashLogPath}.{archive}";
-                    if (!File.Exists(path)) continue;
-                    foreach (var line in AuditLogService.ReadRecordsBackwards(path))
-                    {
-                        var parts = AuditLogService.ParseCsvLine(line);
-                        if (parts.Length >= 4 && DateTime.TryParse(parts[0], out var timestamp))
-                            entries.Add(new CrashEntry(timestamp, parts[1], parts[2], parts[3]));
-                        if (entries.Count >= maxEntries) break;
-                    }
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to read crash history");
-        }
-
-        entries.Reverse(); // Preserve the existing chronological display contract.
-        return entries;
-    }
-
-    public Dictionary<string, int> GetCrashCountsByApp(int daysBack = 7)
-    {
-        var cutoff = DateTime.Now.AddDays(-daysBack);
-        return GetHistory(1000)
-            .Where(e => e.Timestamp >= cutoff && e.Event.StartsWith("Crash", StringComparison.Ordinal))
-            .GroupBy(e => e.AppName)
-            .ToDictionary(g => g.Key, g => g.Count());
-    }
-
-    private static string EscapeCsv(string value)
-    {
-        if (value.Contains(',') || value.Contains('"') || value.Contains('\n') || value.Contains('\r'))
-            return $"\"{value.Replace("\"", "\"\"")}\"";
-        return value;
-    }
-
-    public record CrashEntry(DateTime Timestamp, string AppName, string AppPath, string Event);
 }

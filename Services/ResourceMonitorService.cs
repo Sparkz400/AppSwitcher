@@ -8,7 +8,7 @@ public class ResourceMonitorService : IDisposable
     private readonly ProcessHelper _processHelper;
     private readonly NotificationService _notifications;
     private readonly ConcurrentDictionary<string, CpuSnapshot> _cpuSnapshots = new();
-    private readonly ConcurrentDictionary<string, DateTime> _lastThresholdAlert = new();
+    private readonly ConcurrentDictionary<string, TimeSpan> _lastThresholdAlert = new();
     private CancellationTokenSource? _cts;
     private Task? _loop;
 
@@ -34,7 +34,7 @@ public class ResourceMonitorService : IDisposable
 
     private async Task RunLoop(Func<IReadOnlyList<AppItem>> getApps, Func<bool>? isVisible, CancellationToken ct)
     {
-        var lastCollection = DateTime.MinValue;
+        TimeSpan? lastCollection = null;
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
         while (!ct.IsCancellationRequested)
         {
@@ -45,9 +45,9 @@ public class ResourceMonitorService : IDisposable
 
                 var apps = getApps();
                 if (isVisible?.Invoke() == false && !apps.Any(a => a.MemoryThresholdMB > 0)
-                    && DateTime.UtcNow - lastCollection < TimeSpan.FromSeconds(30)) continue;
+                    && Monotonic.Now - lastCollection < TimeSpan.FromSeconds(30)) continue;
                 await Task.Run(() => CollectMetrics(apps), ct);
-                lastCollection = DateTime.UtcNow;
+                lastCollection = Monotonic.Now;
             }
             catch (OperationCanceledException) { break; }
             catch (Exception ex)
@@ -102,7 +102,7 @@ public class ResourceMonitorService : IDisposable
                             var memory = proc.WorkingSet64 / (1024.0 * 1024.0);
                             double cpu = 0;
 
-                            var now = DateTime.UtcNow;
+                            var now = Monotonic.Now;
                             var currentCpuTime = proc.TotalProcessorTime;
 
                             if (_cpuSnapshots.TryGetValue(key, out var snapshot))
@@ -138,7 +138,7 @@ public class ResourceMonitorService : IDisposable
                 if (app.MemoryThresholdMB > 0 && memMB > app.MemoryThresholdMB)
                 {
                     var alertKey = app.Path.ToLowerInvariant();
-                    var now = DateTime.UtcNow;
+                    var now = Monotonic.Now;
                     if (!_lastThresholdAlert.TryGetValue(alertKey, out var lastAlert)
                         || (now - lastAlert).TotalMinutes >= 5)
                     {
@@ -195,7 +195,7 @@ public class ResourceMonitorService : IDisposable
         }
     }
 
-    private record CpuSnapshot(DateTime Timestamp, TimeSpan CpuTime);
+    private record CpuSnapshot(TimeSpan Timestamp, TimeSpan CpuTime);
 
     public async Task StopAsync()
     {

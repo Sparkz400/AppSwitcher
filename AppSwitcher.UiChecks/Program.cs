@@ -564,9 +564,11 @@ internal static partial class Program
             session, AccessLevel.Operator);
         var window = new SettingsWindow { DataContext = settings, Width = 720, Height = 640 };
         window.Show(); await Render();
-        Check(Descendants<TextBox>(window).Where(t => t.IsVisible && t.Name != "SettingsSearchBox").All(t => !t.IsEnabled), "Operator application fields are read-only");
+        var operatorFields = Descendants<TextBox>(window).Where(t => t.IsVisible && t.Name != "SettingsSearchBox").ToList();
+        Check(operatorFields.Count > 0 && operatorFields.All(t => !t.IsEnabled), "Operator application fields are read-only");
         Check(((TextBox)window.FindName("SettingsSearchBox")).IsEnabled, "Operators can search settings without editing them");
-        Check(Descendants<ListBoxItem>(window).Where(i => i.Tag as string is "Setup" or "Access" or "Audit" or "Browsers").All(i => !i.IsVisible), "Administrator navigation stays hidden from operators");
+        var adminNavigation = Descendants<ListBoxItem>(window).Where(i => i.Tag as string is "Setup" or "Access" or "Audit" or "Browsers").ToList();
+        Check(adminNavigation.Count == 4 && adminNavigation.All(i => !i.IsVisible), "Administrator navigation stays hidden from operators");
         Save(window, "operator-read-only");
         Save(window, "operator-scaled-150", 1.5);
         vm.Apps.Clear(); await Render(); Save(window, "empty-applications");
