@@ -4,13 +4,13 @@ Prepared on 2026-11-02. These are submission files, not an approved store releas
 
 ## Files
 
-- `chrome-upload-1.1.1.zip` and `edge-upload-1.1.1.zip`: Manifest V3 packages with 16/32/48/128 PNG icons. The offline development key is omitted so a new listing can receive its store identity.
-- `firefox-upload-1.1.1.zip`: unsigned Mozilla submission source, preserving `browser@appswitcher.local`. The owner must use the account that controls that existing add-on identity, or arrange the appropriate transfer/new identity and update desktop registration. It cannot be installed permanently on normal Firefox until Mozilla signs it.
+- `chrome-upload-1.2.1.zip` and `edge-upload-1.2.1.zip`: Manifest V3 packages with 16/32/48/128 PNG icons. The offline development key is omitted so a new listing can receive its store identity.
+- `firefox-upload-1.2.1.zip`: unsigned Mozilla submission source, preserving `browser@appswitcher.local`. The owner must use the account that controls that existing add-on identity, or arrange the appropriate transfer/new identity and update desktop registration. It cannot be installed permanently on normal Firefox until Mozilla signs it.
 - `assets/icon-128.png`: store logo, extracted losslessly from the project's multi-size ICO. The symbol is irregular and uses transparency; inspect it in each dashboard's light/dark preview.
 - `assets/browser-connection-1280x800.png`: actual extension profile page in an isolated Chromium profile, with synthetic profile name/ID. The capture copy used a nonexistent native-host name to avoid contacting a real desktop instance; its UI was unchanged. It demonstrates profile naming, not a successful desktop pairing.
 - `LISTING.md`, `PRIVACY.md` and these notes: listing text, privacy disclosure, permission justifications and reviewer steps. Copy the appropriate fields into the dashboard; do not upload this whole preparation bundle as an extension.
 
-The upload preparation changes only manifest version/icons, adds icon files and removes the Chromium development key. Its JavaScript/HTML/CSS is byte-for-byte the offline 1.1.0 source. The signed offline Firefox XPI and offline source manifests remain unchanged. A future signed 1.1.1 release must be reconciled with source manifests and the package's strict signed-payload check before it replaces the offline XPI.
+The upload preparation changes only manifest version/icons, adds icon files and removes the Chromium development key. Its JavaScript/HTML/CSS is byte-for-byte the offline 1.2.0 source. The signed offline Firefox XPI and offline source manifests remain unchanged. A future signed 1.2.1 release must be reconciled with source manifests and the package's strict signed-payload check before it replaces the offline XPI.
 
 ## Single purpose and permissions
 
