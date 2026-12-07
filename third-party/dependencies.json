@@ -9,83 +9,99 @@
   },
   {
     "name": "Microsoft.Extensions.DependencyInjection",
-    "version": "10.0.14",
+    "version": "11.0.0",
     "license": "MIT",
     "copyright": "© Microsoft Corporation. All rights reserved.",
     "source": "https://github.com/dotnet/dotnet",
-    "commit": "0427b9abbead3fa64c6655eb4290c537397131fa"
+    "commit": "297acf930fb0f5c07fd4e51d78e521b4ad2e5d1f"
   },
   {
     "name": "Microsoft.Extensions.Logging",
-    "version": "10.0.14",
+    "version": "11.0.0",
     "license": "MIT",
     "copyright": "© Microsoft Corporation. All rights reserved.",
     "source": "https://github.com/dotnet/dotnet",
-    "commit": "0427b9abbead3fa64c6655eb4290c537397131fa"
+    "commit": "297acf930fb0f5c07fd4e51d78e521b4ad2e5d1f"
   },
   {
     "name": "Serilog.Extensions.Logging",
-    "version": "10.0.0",
+    "version": "11.0.1",
     "license": "Apache-2.0",
     "copyright": null,
-    "source": "https://github.com/serilog/serilog-extensions-logging",
-    "commit": "538cf2fd64baf760950e202a00dd426c6b76e18c"
+    "source": "https://github.com/serilog/serilog",
+    "commit": "4591c03ab076027498ce064ed89b549e9979f0a6"
   },
   {
     "name": "Serilog.Sinks.File",
-    "version": "7.0.0",
+    "version": "8.0.0",
     "license": "Apache-2.0",
     "copyright": null,
-    "source": "https://github.com/serilog/serilog-sinks-file",
-    "commit": "23c732a8658a0df2a5434fe69b0011800b14f0da"
+    "source": "https://github.com/serilog/serilog",
+    "commit": "4591c03ab076027498ce064ed89b549e9979f0a6"
   },
   {
     "name": "System.Management",
-    "version": "10.0.14",
+    "version": "11.0.0",
     "license": "MIT",
     "copyright": "© Microsoft Corporation. All rights reserved.",
     "source": "https://github.com/dotnet/dotnet",
-    "commit": "0427b9abbead3fa64c6655eb4290c537397131fa"
+    "commit": "297acf930fb0f5c07fd4e51d78e521b4ad2e5d1f"
   },
   {
     "name": "Microsoft.Extensions.DependencyInjection.Abstractions",
-    "version": "10.0.14",
+    "version": "11.0.0",
     "license": "MIT",
     "copyright": "© Microsoft Corporation. All rights reserved.",
     "source": "https://github.com/dotnet/dotnet",
-    "commit": "0427b9abbead3fa64c6655eb4290c537397131fa"
+    "commit": "297acf930fb0f5c07fd4e51d78e521b4ad2e5d1f"
   },
   {
     "name": "Microsoft.Extensions.Logging.Abstractions",
-    "version": "10.0.14",
+    "version": "11.0.0",
     "license": "MIT",
     "copyright": "© Microsoft Corporation. All rights reserved.",
     "source": "https://github.com/dotnet/dotnet",
-    "commit": "0427b9abbead3fa64c6655eb4290c537397131fa"
+    "commit": "297acf930fb0f5c07fd4e51d78e521b4ad2e5d1f"
   },
   {
     "name": "Microsoft.Extensions.Options",
-    "version": "10.0.14",
+    "version": "11.0.0",
     "license": "MIT",
     "copyright": "© Microsoft Corporation. All rights reserved.",
     "source": "https://github.com/dotnet/dotnet",
-    "commit": "0427b9abbead3fa64c6655eb4290c537397131fa"
+    "commit": "297acf930fb0f5c07fd4e51d78e521b4ad2e5d1f"
   },
   {
     "name": "Microsoft.Extensions.Primitives",
-    "version": "10.0.14",
+    "version": "11.0.0",
     "license": "MIT",
     "copyright": "© Microsoft Corporation. All rights reserved.",
     "source": "https://github.com/dotnet/dotnet",
-    "commit": "0427b9abbead3fa64c6655eb4290c537397131fa"
+    "commit": "297acf930fb0f5c07fd4e51d78e521b4ad2e5d1f"
+  },
+  {
+    "name": "System.CodeDom",
+    "version": "11.0.0",
+    "license": "MIT",
+    "copyright": "© Microsoft Corporation. All rights reserved.",
+    "source": "https://github.com/dotnet/dotnet",
+    "commit": "297acf930fb0f5c07fd4e51d78e521b4ad2e5d1f"
+  },
+  {
+    "name": "System.Diagnostics.DiagnosticSource",
+    "version": "11.0.0",
+    "license": "MIT",
+    "copyright": "© Microsoft Corporation. All rights reserved.",
+    "source": "https://github.com/dotnet/dotnet",
+    "commit": "297acf930fb0f5c07fd4e51d78e521b4ad2e5d1f"
   },
   {
     "name": "Serilog",
-    "version": "4.2.0",
+    "version": "4.4.2",
     "license": "Apache-2.0",
     "copyright": "Copyright © Serilog Contributors",
     "source": "https://github.com/serilog/serilog",
-    "commit": "c00e17fdeb615d36c062569f7342f72c9ece4aa7"
+    "commit": "4591c03ab076027498ce064ed89b549e9979f0a6"
   },
   {
     "name": "runtimepack.Microsoft.NETCore.App.Runtime.win-x64",
