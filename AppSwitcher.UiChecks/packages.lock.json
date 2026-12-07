@@ -177,8 +177,8 @@
       },
       "xunit.runner.visualstudio": {
         "type": "Transitive",
-        "resolved": "4.0.1",
-        "contentHash": "8CoAaZkniVekR1ycJyxn+hOz+6ZQCDPcoIsIs6ujd4WyFcBMlxGNU15Qb8Uxd4iO4UmOuETb0M6vzBbwX/mfLA=="
+        "resolved": "4.0.2",
+        "contentHash": "zRaPcOvd5MTEJlYqRVf4J3zgr2yNL/QDUV13hNJAumjHOwEXvAnSBqSoWTkILdFXbWyQ+VJki7eTWoLJwv5AhQ=="
       },
       "appswitcher": {
         "type": "Project",
@@ -198,7 +198,7 @@
           "Microsoft.NET.Test.Sdk": "[18.12.0, )",
           "coverlet.collector": "[10.1.1, )",
           "xunit": "[2.9.3, )",
-          "xunit.runner.visualstudio": "[4.0.1, )"
+          "xunit.runner.visualstudio": "[4.0.2, )"
         }
       }
     },
