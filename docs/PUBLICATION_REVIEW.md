@@ -16,7 +16,7 @@ Reachable original commits name the repository owner's name variants as authors.
 
 ## Dependencies and distribution
 
-The application and native host publish 13 exact third-party dependency/runtime entries, recorded with versions, licenses and source commits in [the inventory](../third-party/dependencies.json). Their notices and the installer-engine license are retained in [third-party notices](../THIRD_PARTY_NOTICES.md). The release check rejects an unknown dependency/version, a stale inventory or a missing notice; both positive and negative cases are exercised.
+The application and native host publish 15 exact third-party dependency/runtime entries, recorded with versions, licenses and source commits in [the inventory](../third-party/dependencies.json). Their notices and the installer-engine license are retained in [third-party notices](../THIRD_PARTY_NOTICES.md). The release check rejects an unknown dependency/version, a stale inventory or a missing notice; both positive and negative cases are exercised.
 
 The offline package's signed Firefox 1.1.0 payload is compared byte-for-byte with its generated JavaScript/HTML/CSS/manifest inputs before packaging. Mozilla performs cryptographic installation verification. Store submission files are separately generated as unsigned 1.1.1 metadata/icon updates and are not represented as an approved or signed distribution.
 
