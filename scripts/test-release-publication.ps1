@@ -32,7 +32,7 @@ function gh {
     }
 }
 try {
-    1..8 | ForEach-Object { "fixture $_" | Set-Content -LiteralPath (Join-Path $fixture "asset$_.txt") }
+    1..6 | ForEach-Object { "fixture $_" | Set-Content -LiteralPath (Join-Path $fixture "asset$_.txt") }
     $inventory = @(Get-ChildItem -LiteralPath $fixture -File | ForEach-Object { @{name=$_.Name; digest='sha256:' + (Get-FileHash -LiteralPath $_.FullName).Hash.ToLowerInvariant()} })
     foreach ($scenario in @('fresh', 'delayed', 'published', 'draft-resume', 'never-ready', 'invalid-signature', 'wrong-hash', 'missing-asset', 'duplicate-asset', 'wrong-tag', 'wrong-kind', 'mutable', 'fresh-mutable')) {
         $publicationState.Clear()

@@ -21,40 +21,33 @@ function Get-AuthenticodeSignature {
 function Write-Fixture([string]$Scenario) {
     $path = Join-Path $root $Scenario
     New-Item -ItemType Directory -Path $path | Out-Null
-    foreach ($store in @($false, $true)) {
-        $manifestName = $store ? 'submission-manifest.json' : 'release-manifest.json'
-        $zipName = $store ? "$name-store-submission.zip" : "$name.zip"
-        $data = [Text.Encoding]::UTF8.GetBytes('synthetic payload')
-        $file = @{path='app/example.txt'; sha256=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($data)); bytes=$data.Length}
-        $manifest = $store ? @{desktopSource=$commit; sourceDirty=$false; signed=$false; submitted=$false; files=@($file)} : @{commit=$commit; version=$version; dirty=$false; files=@($file)}
-        if (-not $store) {
-            switch ($Scenario) {
-                'dirty' { $manifest.dirty = $true }
-                'missing-dirty' { $manifest.Remove('dirty') }
-                'wrong-source' { $manifest.commit = 'f' * 40 }
-                'wrong-version' { $manifest.version = '0.0.0-beta.1' }
-                'tampered-payload' { $data = [Text.Encoding]::UTF8.GetBytes('changed payload') }
-                'wrong-size' { $file.bytes++ }
-                'duplicate-manifest' { $manifest.files = @($file, $file) }
-            }
-        } elseif ($Scenario -eq 'dirty-store') { $manifest.sourceDirty = $true }
-        elseif ($Scenario -eq 'submitted-store') { $manifest.submitted = $true }
-        $zip = [IO.Compression.ZipFile]::Open((Join-Path $path $zipName), [IO.Compression.ZipArchiveMode]::Create)
-        try {
-            $entry = $zip.CreateEntry('app/example.txt')
-            $stream = $entry.Open()
-            try { $stream.Write($data) } finally { $stream.Dispose() }
-            if (-not $store -and $Scenario -eq 'extra-entry') { $null = $zip.CreateEntry('extra.txt') }
-            if (-not $store -and $Scenario -eq 'unsafe-entry') { $null = $zip.CreateEntry('../escape.txt') }
-            if (-not $store -and $Scenario -eq 'duplicate-entry') { $null = $zip.CreateEntry('app/example.txt') }
-            if ($store -or $Scenario -ne 'missing-manifest') {
-                $writer = [IO.StreamWriter]::new($zip.CreateEntry($manifestName).Open())
-                try { $writer.Write(($manifest | ConvertTo-Json -Depth 5)) } finally { $writer.Dispose() }
-            }
-        } finally { $zip.Dispose() }
+    $data = [Text.Encoding]::UTF8.GetBytes('synthetic payload')
+    $file = @{path='app/example.txt'; sha256=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($data)); bytes=$data.Length}
+    $manifest = @{commit=$commit; version=$version; dirty=$false; files=@($file)}
+    switch ($Scenario) {
+        'dirty' { $manifest.dirty = $true }
+        'missing-dirty' { $manifest.Remove('dirty') }
+        'wrong-source' { $manifest.commit = 'f' * 40 }
+        'wrong-version' { $manifest.version = '0.0.0-beta.1' }
+        'tampered-payload' { $data = [Text.Encoding]::UTF8.GetBytes('changed payload') }
+        'wrong-size' { $file.bytes++ }
+        'duplicate-manifest' { $manifest.files = @($file, $file) }
     }
+    $zip = [IO.Compression.ZipFile]::Open((Join-Path $path "$name.zip"), [IO.Compression.ZipArchiveMode]::Create)
+    try {
+        $entry = $zip.CreateEntry('app/example.txt')
+        $stream = $entry.Open()
+        try { $stream.Write($data) } finally { $stream.Dispose() }
+        if ($Scenario -eq 'extra-entry') { $null = $zip.CreateEntry('extra.txt') }
+        if ($Scenario -eq 'unsafe-entry') { $null = $zip.CreateEntry('../escape.txt') }
+        if ($Scenario -eq 'duplicate-entry') { $null = $zip.CreateEntry('app/example.txt') }
+        if ($Scenario -ne 'missing-manifest') {
+            $writer = [IO.StreamWriter]::new($zip.CreateEntry('release-manifest.json').Open())
+            try { $writer.Write(($manifest | ConvertTo-Json -Depth 5)) } finally { $writer.Dispose() }
+        }
+    } finally { $zip.Dispose() }
     'synthetic installer' | Set-Content (Join-Path $path "$name-setup.exe")
-    foreach ($pair in @(@("$name.zip", "$name.sha256"), @("$name-setup.exe", "$name-setup.exe.sha256"), @("$name-store-submission.zip", "$name-store-submission.sha256"))) {
+    foreach ($pair in @(@("$name.zip", "$name.sha256"), @("$name-setup.exe", "$name-setup.exe.sha256"))) {
         "$((Get-FileHash (Join-Path $path $pair[0])).Hash)  $($pair[0])" | Set-Content (Join-Path $path $pair[1])
     }
     & "$PSScriptRoot/write-release-sbom.ps1" -ReleasePath $path -Version $version -Commit $commit -RuntimeVersion 10.0.99 | Out-Null
@@ -89,7 +82,7 @@ try {
     & "$PSScriptRoot/check-release-artifacts.ps1" -Path $valid -Version $version -Commit $commit
     $signed = Write-Fixture 'valid-signed'
     & "$PSScriptRoot/check-release-artifacts.ps1" -Path $signed -Version $version -Commit $commit
-    $scenarios = @('dirty', 'missing-dirty', 'wrong-source', 'wrong-version', 'tampered-payload', 'wrong-size', 'duplicate-manifest', 'dirty-store', 'submitted-store', 'extra-entry', 'unsafe-entry', 'duplicate-entry', 'missing-manifest', 'bad-checksum', 'extra-asset', 'missing-asset', 'sbom-schema', 'sbom-source', 'sbom-dependency', 'sbom-hash', 'sbom-duplicate', 'sbom-relationship', 'sbom-app-version')
+    $scenarios = @('dirty', 'missing-dirty', 'wrong-source', 'wrong-version', 'tampered-payload', 'wrong-size', 'duplicate-manifest', 'extra-entry', 'unsafe-entry', 'duplicate-entry', 'missing-manifest', 'bad-checksum', 'extra-asset', 'missing-asset', 'sbom-schema', 'sbom-source', 'sbom-dependency', 'sbom-hash', 'sbom-duplicate', 'sbom-relationship', 'sbom-app-version')
     $scenarios += @('sbom-bridge-version', 'sbom-installer-version', 'sbom-license')
     $scenarios += @('invalid-publisher-signature', 'untrusted-publisher-signature')
     foreach ($scenario in $scenarios) {

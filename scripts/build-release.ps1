@@ -18,7 +18,6 @@ try {
     Copy-Item -LiteralPath (Join-Path $repoPath 'third-party') -Destination $packagePath -Recurse
     Copy-Item -LiteralPath (Join-Path $repoPath 'README.md') -Destination (Join-Path $packagePath 'README.md')
     Copy-Item -LiteralPath (Join-Path $repoPath 'docs/images') -Destination (Join-Path $packagePath 'docs/images') -Recurse
-    Copy-Item -LiteralPath (Join-Path $repoPath 'docs/store') -Destination (Join-Path $packagePath 'docs/store') -Recurse
     Copy-Item -LiteralPath (Join-Path $repoPath 'examples') -Destination (Join-Path $packagePath 'examples') -Recurse
     foreach ($doc in @('PRODUCT.md', 'DESIGN.md')) {
         Copy-Item -LiteralPath (Join-Path $repoPath $doc) -Destination $packagePath
@@ -41,12 +40,6 @@ try {
     "$((Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash)  $name.zip" |
         Set-Content -LiteralPath (Join-Path $releasePath "$name.sha256") -Encoding ascii
     & (Join-Path $PSScriptRoot 'build-installer.ps1') -PackagePath $packagePath -OutputPath $releasePath -Name "$name-setup" -Version $version
-    $submissionPath = Join-Path $repoPath "artifacts/store-build/$name"
-    & (Join-Path $PSScriptRoot 'build-store-submission.ps1') -OutputPath $submissionPath
-    $submissionZip = Join-Path $releasePath "$name-store-submission.zip"
-    Compress-Archive -Path (Join-Path $submissionPath '*') -DestinationPath $submissionZip
-    "$((Get-FileHash -LiteralPath $submissionZip).Hash)  $name-store-submission.zip" |
-        Set-Content -LiteralPath (Join-Path $releasePath "$name-store-submission.sha256") -Encoding ascii
     $runtime = (Get-Content -LiteralPath (Join-Path $packagePath 'app/AppSwitcher.deps.json') -Raw | ConvertFrom-Json).libraries.PSObject.Properties.Name |
         Where-Object { $_ -like 'runtimepack.Microsoft.NETCore.App.Runtime.*' }
     & (Join-Path $PSScriptRoot 'write-release-sbom.ps1') -ReleasePath $releasePath -Version $version -Commit $commit -RuntimeVersion ($runtime -split '/')[1]

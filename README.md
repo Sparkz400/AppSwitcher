@@ -17,11 +17,12 @@ A native Windows launcher for operator and maintenance workstations. Keep assign
 - A touch-friendly launcher with favourites, groups and operator-specific application access.
 - A maintenance workspace for applications, monitoring, layouts, access/kiosk settings and audit history.
 - Paired Chrome, Edge and Firefox tabs: restore/activate the same managed tab, report uncertain identity, and leave unrelated tabs alone.
-- Optional application supervision, watchdog recovery, schedules, startup/stop hooks and window placement.
+- Optional application supervision, watchdog recovery, weekday schedules with catch-up, start order with several dependencies, startup/stop hooks and window placement.
+- Optional start with Windows and a note when a newer release is available (can be switched off).
 - A first-run checklist, live needs-attention filter, backup/import previews and authenticated recovery of damaged configuration.
 - Stable Windows display identities, English/German, light/dark themes, Windows high contrast and keyboard-accessible controls.
 
-Version **1.2.0** uses unsigned Windows distribution. Its [publication decision and verification limits](docs/RELEASE_ACCEPTANCE_1.2.0.md) record the completed software checks and deferred deployment checks. AppSwitcher is not a machine safety controller. PIN access protects application controls and does not replace Windows account security. Site-specific kiosk, power-loss, touch and display behavior needs [workstation acceptance](docs/WORKSTATION_ACCEPTANCE.md).
+Version **1.3.0** uses unsigned Windows distribution. Its [publication decision and verification limits](docs/RELEASE_ACCEPTANCE_1.3.0.md) record the completed software checks and deferred deployment checks. AppSwitcher is not a machine safety controller. PIN access protects application controls and does not replace Windows account security. Site-specific kiosk, power-loss, touch and display behavior needs [workstation acceptance](docs/WORKSTATION_ACCEPTANCE.md).
 
 ## Start in a few minutes
 
@@ -47,9 +48,9 @@ On Windows, install PowerShell 7.4 or later, Node.js 24 and the .NET SDK pinned 
 ./scripts/build-release.ps1
 ```
 
-Verification runs locked-dependency builds, .NET and browser-extension tests, native UI checks and isolated process/recovery scenarios. The release builder produces a self-contained ZIP, unsigned per-user installer, store-submission bundle, file manifest, checksums and SPDX dependency inventory. Beta.3 and later include [verifiable build and release records](docs/VERIFY_DOWNLOADS.md). It checks the installer through fresh install, blocked in-use updates, upgrade, rollback and uninstall. Build-time downloads require internet access.
+Verification runs locked-dependency builds, .NET and browser-extension tests, native UI checks and isolated process/recovery scenarios. The release builder produces a self-contained ZIP, unsigned per-user installer, file manifest, checksums and SPDX dependency inventory. Beta.3 and later include [verifiable build and release records](docs/VERIFY_DOWNLOADS.md). It checks the installer through fresh install, blocked in-use updates, upgrade, rollback and uninstall. Build-time downloads require internet access.
 
-The native checks open synthetic windows and preserve the real saved configuration. They do not establish real-machine qualification. See [Contributing](CONTRIBUTING.md) for focused tests, longer runs and browser checks, and [delivery evidence](docs/DELIVERY_CHECKLIST.md) for the recorded scope and remaining acceptance work.
+The native checks open synthetic windows and preserve the real saved configuration. They do not establish real-machine qualification. See [Contributing](CONTRIBUTING.md) for focused tests, longer runs and browser checks.
 
 ## Guides
 
@@ -61,9 +62,9 @@ The native checks open synthetic windows and preserve the real saved configurati
 | Start from a safe configuration | [Examples](examples/README.md) |
 | Qualify a deployment | [Workstation acceptance](docs/WORKSTATION_ACCEPTANCE.md) |
 | Review software checks and their limits | [Validation record](docs/VALIDATION.md) |
-| Prepare a later store submission | [Store materials](docs/store/README.md) |
+| See which data stays local and what is sent | [Privacy](docs/PRIVACY.md) |
 | Understand releases and support | [Changelog](CHANGELOG.md), [Maintenance](MAINTENANCE.md) |
 
 ## License and provenance
 
-AppSwitcher is licensed under [MIT](LICENSE). Runtime dependencies retain their [third-party licenses and notices](THIRD_PARTY_NOTICES.md). Screenshots use synthetic demonstration data. The public repository starts from a reviewed clean source snapshot; prior development history was excluded to avoid publishing historical local configuration. See [publication review](docs/PUBLICATION_REVIEW.md).
+AppSwitcher is licensed under [MIT](LICENSE). Runtime dependencies retain their [third-party licenses and notices](THIRD_PARTY_NOTICES.md). Screenshots use synthetic demonstration data. The public repository starts from a reviewed clean source snapshot; prior development history was excluded to avoid publishing historical local configuration.

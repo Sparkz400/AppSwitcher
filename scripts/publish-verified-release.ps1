@@ -12,7 +12,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $assets = @(Get-ChildItem -LiteralPath $Path -File | ForEach-Object FullName)
-if ($assets.Count -ne 8) { throw 'Expected the eight previously verified release assets.' }
+if ($assets.Count -ne 6) { throw 'Expected the six previously verified release assets.' }
 $prerelease = $Tag -match '-(beta|rc)\.'
 $preFlag = $prerelease ? '--prerelease' : '--prerelease=false'
 $latestFlag = $prerelease ? '--latest=false' : '--latest'

@@ -1,8 +1,12 @@
-# AppSwitcher Browser Bridge privacy information
+# AppSwitcher privacy information
 
-Effective: 2026-11-02. Applies to the AppSwitcher Browser Bridge extension and its local Windows bridge.
+Effective: 2026-12-23. Applies to the AppSwitcher application, its Browser Bridge extension and its local Windows bridge.
 
 The extension's purpose is to let the locally installed AppSwitcher application manage its assigned website tabs. There is no project-operated server, advertising, analytics, account service or sale of data. Extension code does not send browsing data to an external service or download executable code.
+
+## The one outgoing request
+
+Once a day AppSwitcher asks `api.github.com` for the number of the newest release. The request contains the program name `AppSwitcher` and no version, identifier, configuration or usage data; GitHub sees the network address, as with any web request. Nothing is downloaded or installed. Switch it off under **System → Launcher → Tell me about new versions**. HTTP health checks go only to addresses you configure.
 
 ## Data used locally
 

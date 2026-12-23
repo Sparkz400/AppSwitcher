@@ -4,7 +4,7 @@ Download from [AppSwitcher Releases](https://github.com/Sparkz400/AppSwitcher/re
 
 ## Signed build and release records
 
-Starting with **1.2.0-beta.3**, the main Windows workflow creates GitHub build-provenance attestations for all eight release assets. Publication verifies the signing workflow, exact source commit and `main` reference before uploading a draft. After upload digests are checked, publication locks the release and its version tag. The release also has GitHub's own signed release attestation.
+Starting with **1.2.0-beta.3**, the main Windows workflow creates GitHub build-provenance attestations for every release asset. Publication verifies the signing workflow, exact source commit and `main` reference before uploading a draft. After upload digests are checked, publication locks the release and its version tag. The release also has GitHub's own signed release attestation.
 
 With an authenticated, current [GitHub CLI](https://cli.github.com/), use the tag, full source commit from the release notes, and exact downloaded filename:
 
@@ -25,12 +25,10 @@ The older beta.1 and beta.2 releases retain their original assets and checksums.
 
 The `AppSwitcher-…-win-x64-….spdx.json` asset is an SPDX 2.3 software bill of materials. It describes the portable desktop ZIP and installer, binds their SHA-256 hashes, and lists the application, browser host/bridge, reviewed runtime dependencies and installer engine with versions and licenses. CI checks the official pinned SPDX schema, reviewed inventory and distribution hashes.
 
-Runtime packs are listed as packages; their internal assemblies are not individually expanded. Build/test tools, Windows, installed browsers and the separately prepared store-submission ZIP are outside this desktop inventory. The package's `release-manifest.json` supplies individual file hashes. An SBOM is an inventory, not a vulnerability scan or proof that every upstream component is safe.
+Runtime packs are listed as packages; their internal assemblies are not individually expanded. Build/test tools, Windows and installed browsers are outside this desktop inventory. The package's `release-manifest.json` supplies individual file hashes. An SBOM is an inventory, not a vulnerability scan or proof that every upstream component is safe.
 
 For the desktop ZIP or setup EXE, verify its signed SBOM association as well:
 
 ```powershell
 gh attestation verify $file --repo Sparkz400/AppSwitcher --signer-workflow Sparkz400/AppSwitcher/.github/workflows/verify.yml --source-ref refs/heads/main --source-digest $commit --deny-self-hosted-runners --predicate-type https://spdx.dev/Document/v2.3
 ```
-
-The store-submission ZIP has build provenance but no desktop-SBOM attestation. It remains unsigned, unsubmitted preparation material, not an installed store package. See [store submission](store/README.md).
