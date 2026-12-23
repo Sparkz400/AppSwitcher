@@ -7,8 +7,8 @@ The complete exact-version inventory, copyright holders and upstream source comm
 | Component | Version | License and retained notices |
 | --- | --- | --- |
 | CommunityToolkit.Mvvm | 8.4.2 | [MIT](third-party/CommunityToolkit-MIT.txt), [notices](third-party/CommunityToolkit-NOTICES.txt) |
-| Microsoft.Extensions.DependencyInjection, DependencyInjection.Abstractions, Logging, Logging.Abstractions, Options, Primitives; System.Diagnostics.DiagnosticSource | 11.0.0 | [MIT](third-party/dotnet-MIT.txt), [notices](third-party/Microsoft.Extensions-NOTICES.txt) |
-| System.Management, System.CodeDom | 11.0.0 | [MIT](third-party/dotnet-MIT.txt), [notices](third-party/System.Management-NOTICES.txt) |
+| Microsoft.Extensions.DependencyInjection, DependencyInjection.Abstractions, Logging, Logging.Abstractions, Options, Primitives; System.Diagnostics.DiagnosticSource | 11.0.1 | [MIT](third-party/dotnet-MIT.txt), [notices](third-party/Microsoft.Extensions-NOTICES.txt) |
+| System.Management, System.CodeDom | 11.0.1 | [MIT](third-party/dotnet-MIT.txt), [notices](third-party/System.Management-NOTICES.txt) |
 | Serilog | 4.4.2 | [Apache 2.0](third-party/serilog-LICENSE.txt); Copyright Serilog Contributors |
 | Serilog.Extensions.Logging | 11.0.1 | [Apache 2.0](third-party/serilog-extensions-logging-LICENSE.txt); Copyright Serilog Contributors |
 | Serilog.Sinks.File | 8.0.0 | [Apache 2.0](third-party/serilog-sinks-file-LICENSE.txt); Copyright Serilog Contributors |

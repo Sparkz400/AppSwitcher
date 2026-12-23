@@ -9,19 +9,19 @@
   },
   {
     "name": "Microsoft.Extensions.DependencyInjection",
-    "version": "11.0.0",
+    "version": "11.0.1",
     "license": "MIT",
     "copyright": "© Microsoft Corporation. All rights reserved.",
     "source": "https://github.com/dotnet/dotnet",
-    "commit": "297acf930fb0f5c07fd4e51d78e521b4ad2e5d1f"
+    "commit": "d203efbcc95e6e682202de9bfe890a1bfd20a3f9"
   },
   {
     "name": "Microsoft.Extensions.Logging",
-    "version": "11.0.0",
+    "version": "11.0.1",
     "license": "MIT",
     "copyright": "© Microsoft Corporation. All rights reserved.",
     "source": "https://github.com/dotnet/dotnet",
-    "commit": "297acf930fb0f5c07fd4e51d78e521b4ad2e5d1f"
+    "commit": "d203efbcc95e6e682202de9bfe890a1bfd20a3f9"
   },
   {
     "name": "Serilog.Extensions.Logging",
@@ -41,59 +41,59 @@
   },
   {
     "name": "System.Management",
-    "version": "11.0.0",
+    "version": "11.0.1",
     "license": "MIT",
     "copyright": "© Microsoft Corporation. All rights reserved.",
     "source": "https://github.com/dotnet/dotnet",
-    "commit": "297acf930fb0f5c07fd4e51d78e521b4ad2e5d1f"
+    "commit": "d203efbcc95e6e682202de9bfe890a1bfd20a3f9"
   },
   {
     "name": "Microsoft.Extensions.DependencyInjection.Abstractions",
-    "version": "11.0.0",
+    "version": "11.0.1",
     "license": "MIT",
     "copyright": "© Microsoft Corporation. All rights reserved.",
     "source": "https://github.com/dotnet/dotnet",
-    "commit": "297acf930fb0f5c07fd4e51d78e521b4ad2e5d1f"
+    "commit": "d203efbcc95e6e682202de9bfe890a1bfd20a3f9"
   },
   {
     "name": "Microsoft.Extensions.Logging.Abstractions",
-    "version": "11.0.0",
+    "version": "11.0.1",
     "license": "MIT",
     "copyright": "© Microsoft Corporation. All rights reserved.",
     "source": "https://github.com/dotnet/dotnet",
-    "commit": "297acf930fb0f5c07fd4e51d78e521b4ad2e5d1f"
+    "commit": "d203efbcc95e6e682202de9bfe890a1bfd20a3f9"
   },
   {
     "name": "Microsoft.Extensions.Options",
-    "version": "11.0.0",
+    "version": "11.0.1",
     "license": "MIT",
     "copyright": "© Microsoft Corporation. All rights reserved.",
     "source": "https://github.com/dotnet/dotnet",
-    "commit": "297acf930fb0f5c07fd4e51d78e521b4ad2e5d1f"
+    "commit": "d203efbcc95e6e682202de9bfe890a1bfd20a3f9"
   },
   {
     "name": "Microsoft.Extensions.Primitives",
-    "version": "11.0.0",
+    "version": "11.0.1",
     "license": "MIT",
     "copyright": "© Microsoft Corporation. All rights reserved.",
     "source": "https://github.com/dotnet/dotnet",
-    "commit": "297acf930fb0f5c07fd4e51d78e521b4ad2e5d1f"
+    "commit": "d203efbcc95e6e682202de9bfe890a1bfd20a3f9"
   },
   {
     "name": "System.CodeDom",
-    "version": "11.0.0",
+    "version": "11.0.1",
     "license": "MIT",
     "copyright": "© Microsoft Corporation. All rights reserved.",
     "source": "https://github.com/dotnet/dotnet",
-    "commit": "297acf930fb0f5c07fd4e51d78e521b4ad2e5d1f"
+    "commit": "d203efbcc95e6e682202de9bfe890a1bfd20a3f9"
   },
   {
     "name": "System.Diagnostics.DiagnosticSource",
-    "version": "11.0.0",
+    "version": "11.0.1",
     "license": "MIT",
     "copyright": "© Microsoft Corporation. All rights reserved.",
     "source": "https://github.com/dotnet/dotnet",
-    "commit": "297acf930fb0f5c07fd4e51d78e521b4ad2e5d1f"
+    "commit": "d203efbcc95e6e682202de9bfe890a1bfd20a3f9"
   },
   {
     "name": "Serilog",
