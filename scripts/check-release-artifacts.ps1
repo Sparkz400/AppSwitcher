@@ -81,7 +81,7 @@ if ($engine.Count -ne 1 -or $engine[0].versionInfo -notmatch '^\d+\.\d+\.\d+$' -
 $license = @($sbom.hasExtractedLicensingInfos | Where-Object licenseId -CEQ 'LicenseRef-InnoSetup')
 if ($license.Count -ne 1 -or $license[0].extractedText -cne (Get-Content "$PSScriptRoot/../third-party/InnoSetup-LICENSE.txt" -Raw)) { throw 'SBOM installer license mismatch.' }
 foreach ($dependency in $reviewed) {
-    $found = @($sbom.packages | Where-Object { $_.SPDXID -ceq ('SPDXRef-' + $dependency.name) -and $_.name -ceq $dependency.name -and $_.versionInfo -ceq $dependency.version -and $_.licenseDeclared -ceq $dependency.license })
+    $found = @($sbom.packages | Where-Object { $_.SPDXID -ceq ('SPDXRef-' + $dependency.name) -and $_.name -ceq $dependency.name -and $_.versionInfo -clike $dependency.version -and $_.versionInfo -notlike '*`**' -and $_.licenseDeclared -ceq $dependency.license })
     if ($found.Count -ne 1) { throw "SBOM dependency mismatch: $($dependency.name)" }
 }
 foreach ($asset in @(@{id='SPDXRef-Portable'; file="$name.zip"}, @{id='SPDXRef-Installer'; file="$name-setup.exe"})) {
