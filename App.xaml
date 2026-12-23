@@ -13,7 +13,6 @@
             </ResourceDictionary.MergedDictionaries>
 
             <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
-            <local:BoolToThicknessConverter x:Key="BoolToThickness"/>
             <conv:PathToIconConverter x:Key="PathToIconConv"/>
             <conv:StringNotEmptyToVisibilityConverter x:Key="StringNotEmptyToVis"/>
             <conv:BoolToExpanderIconConverter x:Key="BoolToExpanderIcon"/>

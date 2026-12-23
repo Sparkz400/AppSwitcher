@@ -3,8 +3,7 @@ using System.Collections.Concurrent;
 namespace AppSwitcher.Services;
 
 /// <summary>
-/// Manages time-based scheduled app launches, restarts, and shutdowns.
-/// Checks every minute if any app with a configured schedule should be acted upon.
+/// Runs each app's scheduled launch, restart and shutdown on its weekdays. Checks once a minute.
 /// </summary>
 public class SchedulerService : IDisposable
 {
@@ -19,21 +18,70 @@ public class SchedulerService : IDisposable
     private CancellationTokenSource? _cts;
     private Task? _loop;
     private readonly MaintenanceService? _maintenance;
-    private readonly AppReadinessService? _readiness;
+    private readonly DependencyLauncher _launcher;
+    private readonly AuditLogService? _auditLog;
+    private readonly string? _statePath;
+    private DateTime? _lastCheck;
 
     public SchedulerService(
         ILogger<SchedulerService> logger,
         ProcessHelper processHelper,
         IAppLifecycleService appLifecycleService,
-        NotificationService notifications, MaintenanceService? maintenance = null, AppReadinessService? readiness = null)
+        NotificationService notifications, MaintenanceService? maintenance = null, AppReadinessService? readiness = null,
+        AuditLogService? auditLog = null)
+        : this(logger, processHelper, appLifecycleService, notifications, maintenance, readiness, auditLog, statePath: null)
+    {
+    }
+
+    /// <param name="statePath">Remembers today's launches across restarts, so a missed launch is never started twice.</param>
+    internal SchedulerService(
+        ILogger<SchedulerService> logger,
+        ProcessHelper processHelper,
+        IAppLifecycleService appLifecycleService,
+        NotificationService notifications, MaintenanceService? maintenance, AppReadinessService? readiness,
+        AuditLogService? auditLog, string? statePath)
     {
         _logger = logger;
         _processHelper = processHelper;
         _appLifecycleService = appLifecycleService;
         _notifications = notifications;
         _maintenance = maintenance;
-        _readiness = readiness;
+        _launcher = new DependencyLauncher(processHelper, appLifecycleService, readiness);
+        _auditLog = auditLog;
+        _statePath = statePath;
+        LoadLaunches();
     }
+
+    private void LoadLaunches()
+    {
+        if (_statePath == null || !File.Exists(_statePath)) return;
+        try
+        {
+            foreach (var key in JsonSerializer.Deserialize<string[]>(File.ReadAllText(_statePath)) ?? [])
+                _launchedToday[key] = DateTime.MinValue;
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "Could not read today's scheduled launches");
+        }
+    }
+
+    private void RememberLaunch(string key, DateTime triggeredAt)
+    {
+        _launchedToday[key] = triggeredAt;
+        if (_statePath == null) return;
+        try
+        {
+            lock (_launchedToday) File.WriteAllText(_statePath, JsonSerializer.Serialize(_launchedToday.Keys));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "Could not save today's scheduled launches");
+        }
+    }
+
+    private void Audit(string action, string outcome, string target, string details = "") =>
+        _auditLog?.Record(action, new AuditActor("System", "Schedule"), outcome, target, details);
 
     public void Start(Func<IReadOnlyList<AppItem>> getApps)
     {
@@ -99,13 +147,16 @@ public class SchedulerService : IDisposable
     }
 
     /// <summary>Queues due actions; the returned task completes when this pass's launches have finished.</summary>
-    internal Task CheckSchedulesAsync(Func<IReadOnlyList<AppItem>> getApps, CancellationToken ct)
+    internal Task CheckSchedulesAsync(Func<IReadOnlyList<AppItem>> getApps, CancellationToken ct, DateTime? localNow = null)
     {
+        var now = localNow ?? DateTime.Now;
+        // Only a check that follows a gap (start, sleep) can have missed something: editing a time never starts an app.
+        var gapStart = _lastCheck is { } last && now - last <= DueWindow ? now : _lastCheck ?? DateTime.MinValue;
+        _lastCheck = now;
         if (_maintenance?.IsPaused == true) return Task.CompletedTask;
         var shutdown = ct;
         using var automatic = CancellationTokenSource.CreateLinkedTokenSource(ct, _maintenance?.AutomaticToken ?? CancellationToken.None);
         ct = automatic.Token;
-        var now = DateTime.Now;
         var todayKey = now.ToString("yyyyMMdd");
         var apps = getApps();
         var launches = new List<Task>();
@@ -113,10 +164,11 @@ public class SchedulerService : IDisposable
         foreach (var app in apps)
         {
             ct.ThrowIfCancellationRequested();
+            if (!RunsOn(app.ScheduleDays, now.DayOfWeek)) continue;
 
             // Queued operations outlive this pass and must link to the original shutdown token.
             // A slow launch (hooks, readiness) must not push other apps' same-minute actions out of their window.
-            launches.Add(QueueScheduledLaunch(app, now, todayKey, getApps, shutdown));
+            launches.Add(QueueScheduledLaunch(app, now, gapStart, todayKey, getApps, shutdown));
             QueueScheduledRestart(app, now, todayKey, getApps, shutdown);
             QueueScheduledShutdown(app, now, todayKey, getApps, shutdown);
         }
@@ -130,6 +182,7 @@ public class SchedulerService : IDisposable
     private Task QueueScheduledLaunch(
         AppItem app,
         DateTime now,
+        DateTime gapStart,
         string todayKey,
         Func<IReadOnlyList<AppItem>> getApps,
         CancellationToken ct)
@@ -143,7 +196,8 @@ public class SchedulerService : IDisposable
         var key = $"launch_{NormalizeIdentity(app.Name)}_{todayKey}";
         if (_launchedToday.ContainsKey(key))
             return Task.CompletedTask;
-        if (!IsDue(scheduledTime, now, TimeZoneInfo.Local))
+        var due = IsDue(scheduledTime, now, TimeZoneInfo.Local);
+        if (!due && !IsMissed(app, scheduledTime, now, gapStart))
             return Task.CompletedTask;
         if (_processHelper.IsAppRunning(app.ProcessTarget))
             return Task.CompletedTask;
@@ -164,12 +218,25 @@ public class SchedulerService : IDisposable
     {
         if (_maintenance?.IsPaused == true) return;
         using var automatic = CancellationTokenSource.CreateLinkedTokenSource(ct, _maintenance?.AutomaticToken ?? CancellationToken.None);
-        await StartScheduledAppWithDependenciesAsync(app, getApps(), automatic.Token);
-        _launchedToday[key] = triggeredAt;
+        await _launcher.LaunchAsync(app, getApps(), new HashSet<string>(StringComparer.OrdinalIgnoreCase), automatic.Token);
+        RememberLaunch(key, triggeredAt);
+        Audit("ScheduledLaunch", "Success", app.Name, app.ScheduleTime);
         _logger.LogInformation("Scheduled launch: {Name} at {Time}", app.Name, app.ScheduleTime);
         _notifications.Show(
             LocalizationService.T("Msg_ScheduledLaunch", app.Name, app.ScheduleTime),
             NotificationType.Info);
+    }
+
+    private static readonly TimeSpan DueWindow = TimeSpan.FromMinutes(5);
+
+    internal static bool RunsOn(ScheduleDays days, DayOfWeek day) => ((int)days & (1 << (int)day)) != 0;
+
+    /// <summary>True if today's launch fell into the gap before this check and the app should still be running now.</summary>
+    internal static bool IsMissed(AppItem app, TimeOnly scheduledTime, DateTime now, DateTime gapStart)
+    {
+        var due = now.Date + scheduledTime.ToTimeSpan();
+        return app.CatchUpMissedLaunch && due > gapStart && due <= now
+            && !(TryParseScheduledTime(app.ScheduleShutdownTime, out var stop) && stop > scheduledTime && now >= now.Date + stop.ToTimeSpan());
     }
 
     /// <summary>Due from the scheduled local time for five minutes; a time skipped by a DST gap fires right after the gap.</summary>
@@ -178,7 +245,7 @@ public class SchedulerService : IDisposable
         var due = now.Date + scheduledTime.ToTimeSpan();
         while (zone.IsInvalidTime(due))
             due = due.AddMinutes(1);
-        return now >= due && (now - due).TotalMinutes <= 5;
+        return now >= due && now - due <= DueWindow;
     }
 
     private void QueueScheduledRestart(
@@ -267,6 +334,8 @@ public class SchedulerService : IDisposable
                 : LocalizationService.T("Msg_ScheduledActionFailed", appName, ex.Message), NotificationType.Error);
 
             _logger.LogError(ex, "Scheduled operation failed: {Key}", key);
+            Audit(key.StartsWith("restart_", StringComparison.Ordinal) ? "ScheduledRestart"
+                : key.StartsWith("shutdown_", StringComparison.Ordinal) ? "ScheduledShutdown" : "ScheduledLaunch", "Failed", appName, ex.Message);
         }
         finally
         {
@@ -297,6 +366,7 @@ public class SchedulerService : IDisposable
 
         await _appLifecycleService.LaunchAsync(currentApp, ct);
         _restartedToday[key] = triggeredAt;
+        Audit("ScheduledRestart", "Success", currentApp.Name, currentApp.ScheduleRestartTime);
         _logger.LogInformation("Scheduled restart: {Name} at {Time}", currentApp.Name, currentApp.ScheduleRestartTime);
         _notifications.Show(
             LocalizationService.T("Msg_ScheduledRestart", currentApp.Name, currentApp.ScheduleRestartTime),
@@ -320,6 +390,7 @@ public class SchedulerService : IDisposable
         await _appLifecycleService.StopAsync(currentApp, AppStopMode.Shutdown, ct);
 
         _shutdownToday[key] = triggeredAt;
+        Audit("ScheduledShutdown", "Success", currentApp.Name, currentApp.ScheduleShutdownTime);
         _logger.LogInformation("Scheduled shutdown: {Name} at {Time}", currentApp.Name, currentApp.ScheduleShutdownTime);
         _notifications.Show(
             LocalizationService.T("Msg_ScheduledShutdown", currentApp.Name, currentApp.ScheduleShutdownTime),
@@ -351,40 +422,6 @@ public class SchedulerService : IDisposable
 
     private static string NormalizeIdentity(string name) =>
         string.IsNullOrWhiteSpace(name) ? "_" : name.Trim().ToLowerInvariant();
-
-    private async Task StartScheduledAppWithDependenciesAsync(
-        AppItem requestedApp,
-        IReadOnlyList<AppItem> allApps,
-        CancellationToken ct)
-    {
-        var launchedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var plannedApp in AppDependencyPlanner.BuildLaunchPlan([requestedApp], allApps))
-        {
-            ct.ThrowIfCancellationRequested();
-
-            var dependency = AppDependencyPlanner.FindByName(allApps, plannedApp.DependsOn);
-            if (dependency != null && !_processHelper.IsAppRunning(dependency.ProcessTarget))
-            {
-                throw new InvalidOperationException(
-                    $"Dependency '{dependency.Name}' is not running for scheduled launch of '{plannedApp.Name}'.");
-            }
-
-            var key = plannedApp.ProcessTarget.Key;
-            if (launchedKeys.Contains(key) || _processHelper.IsAppRunning(plannedApp.ProcessTarget))
-            {
-                if (_readiness != null) await _readiness.WaitAsync(plannedApp, ct);
-                launchedKeys.Add(key);
-                continue;
-            }
-
-            if (plannedApp.LaunchDelay > 0)
-                await Task.Delay(plannedApp.LaunchDelay, ct);
-
-            await _appLifecycleService.LaunchAsync(plannedApp, ct);
-            launchedKeys.Add(key);
-        }
-    }
 
     internal static bool TryParseScheduledTime(string? value, out TimeOnly scheduledTime) =>
         TimeOnly.TryParseExact(

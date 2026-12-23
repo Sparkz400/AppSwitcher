@@ -243,6 +243,26 @@ public class WatchdogServiceTests
     }
 
     [Fact]
+    public async Task Failed_Relaunches_Are_Retried_Until_The_Circuit_Opens()
+    {
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        var processHelper = new TestProcessHelper { StartFails = true };
+        var service = CreateService(timeProvider: time, processHelper: processHelper);
+        var app = CreateApp(maxRestarts: 3);
+
+        await service.CheckAndRestartAsync(app, wasRunning: true, isRunningNow: false);
+        Assert.Equal(1, processHelper.StartAttempts);
+        for (var tick = 0; tick < 60; tick++)
+        {
+            time.Advance(TimeSpan.FromSeconds(2));
+            await service.CheckAndRestartAsync(app, wasRunning: false, isRunningNow: false);
+        }
+
+        Assert.Equal(3, processHelper.StartAttempts);
+        Assert.True(service.GetStatus(app.ProcessTarget).IsCircuitOpen);
+    }
+
+    [Fact]
     public async Task Pending_Restart_Is_Not_Delayed_When_The_Wall_Clock_Goes_Back()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
@@ -334,12 +354,14 @@ public class WatchdogServiceTests
         }
 
         public int StartAttempts { get; private set; }
+        public bool StartFails { get; init; }
         public ProcessExitKind ExitKind { get; set; } = ProcessExitKind.Unexpected;
         public override ProcessExitKind GetLastExitKind(AppProcessTarget target) => ExitKind;
 
         public override Task<AppLaunchResult> StartAppAsync(AppItem app, CancellationToken ct = default)
         {
             StartAttempts++;
+            if (StartFails) throw new InvalidOperationException("synthetic");
             return Task.FromResult(new AppLaunchResult(AppLaunchKind.StartedNewProcess));
         }
     }

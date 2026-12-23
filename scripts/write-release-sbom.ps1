@@ -56,7 +56,7 @@ $sbom = [ordered]@{
     spdxVersion='SPDX-2.3'; dataLicense='CC0-1.0'; SPDXID='SPDXRef-DOCUMENT'; name="$name desktop distributions"
     documentNamespace="https://github.com/Sparkz400/AppSwitcher/sbom/$Commit/$([Guid]::NewGuid())"
     creationInfo=@{created=[DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ'); creators=@('Tool: AppSwitcher release SBOM generator');
-        comment='Package-level inventory of the portable desktop distribution and installer. Runtime packs are inventory units; their internal libraries are not individually expanded. File hashes are in release-manifest.json. Excludes build/test tools, Windows, installed browsers and the separately prepared unsigned store-submission bundle.'}
+        comment='Package-level inventory of the portable desktop distribution and installer. Runtime packs are inventory units; their internal libraries are not individually expanded. File hashes are in release-manifest.json. Excludes build/test tools, Windows and installed browsers.'}
     packages=$packages.ToArray(); relationships=$relationships.ToArray()
     hasExtractedLicensingInfos=@(@{licenseId='LicenseRef-InnoSetup'; name='Inno Setup License';
         extractedText=(Get-Content "$repoPath/third-party/InnoSetup-LICENSE.txt" -Raw);

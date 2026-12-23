@@ -107,6 +107,28 @@ public class SecurityServiceTests
         Assert.Equal(TimeSpan.Zero, service.RetryAfter);
     }
 
+    [Fact]
+    public void RestartingAppSwitcherKeepsTheRetryDelay()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            var clock = new ManualClock();
+            var hash = new SecurityService().HashPassword("1234");
+            var first = new SecurityService(clock, path);
+            for (var attempt = 0; attempt < 3; attempt++) first.GetAccessLevel("0000", hash, "");
+            Assert.True(first.RetryAfter > TimeSpan.Zero);
+
+            var restarted = new SecurityService(clock, path);
+            Assert.Equal(first.RetryAfter, restarted.RetryAfter);
+            Assert.Equal(AccessLevel.None, restarted.GetAccessLevel("1234", hash, ""));
+            clock.Advance(restarted.RetryAfter);
+            Assert.Equal(AccessLevel.Admin, restarted.GetAccessLevel("1234", hash, ""));
+            Assert.Equal(TimeSpan.Zero, new SecurityService(clock, path).RetryAfter);
+        }
+        finally { File.Delete(path); }
+    }
+
     private sealed class ManualClock : TimeProvider
     {
         private long _timestamp;

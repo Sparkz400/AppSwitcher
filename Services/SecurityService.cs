@@ -11,12 +11,44 @@ public class SecurityService
     private const int HashSize = 32;
     private const string LegacySalt = "AppSwitcher_SCADA_2024";
     private readonly TimeProvider _clock;
+    private readonly string? _attemptsPath;
     private int _failedAttempts;
     private long _lastFailure;
     private TimeSpan _retryDelay;
 
     public SecurityService() : this(TimeProvider.System) { }
-    internal SecurityService(TimeProvider clock) => _clock = clock;
+    /// <param name="attemptsPath">Keeps the number of wrong entries, so restarting AppSwitcher does not reset the retry delay.</param>
+    internal SecurityService(TimeProvider clock, string? attemptsPath = null)
+    {
+        _clock = clock;
+        _attemptsPath = attemptsPath;
+        try
+        {
+            if (attemptsPath != null && File.Exists(attemptsPath) && int.TryParse(File.ReadAllText(attemptsPath), out var saved))
+                SetFailedAttempts(saved);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Debug.WriteLine(ex.Message); }
+    }
+
+    private void SetFailedAttempts(int count)
+    {
+        _failedAttempts = Math.Clamp(count, 0, 7);
+        _lastFailure = _clock.GetTimestamp();
+        _retryDelay = _failedAttempts < 3 ? TimeSpan.Zero
+            : TimeSpan.FromSeconds(Math.Min(30, 2 << (_failedAttempts - 3)));
+    }
+
+    private void SaveFailedAttempts()
+    {
+        if (_attemptsPath == null) return;
+        try
+        {
+            if (_failedAttempts == 0) File.Delete(_attemptsPath);
+            else File.WriteAllText(_attemptsPath, _failedAttempts.ToString(CultureInfo.InvariantCulture));
+        }
+        // The delay still applies in memory; a sign-in must not fail because the data folder is not writable.
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Debug.WriteLine(ex.Message); }
+    }
 
     public TimeSpan RetryAfter => TimeSpan.FromTicks(Math.Max(0,
         (_retryDelay - _clock.GetElapsedTime(_lastFailure)).Ticks));
@@ -84,18 +116,8 @@ public class SecurityService
             access = AccessLevel.Admin;
         else if (!string.IsNullOrEmpty(operatorHash) && VerifyPassword(password, operatorHash))
             access = AccessLevel.Operator;
-        if (access != AccessLevel.None && access >= minimumLevel)
-        {
-            _failedAttempts = 0;
-            _retryDelay = TimeSpan.Zero;
-        }
-        else
-        {
-            _failedAttempts = Math.Min(_failedAttempts + 1, 7);
-            _lastFailure = _clock.GetTimestamp();
-            _retryDelay = _failedAttempts < 3 ? TimeSpan.Zero
-                : TimeSpan.FromSeconds(Math.Min(30, 2 << (_failedAttempts - 3)));
-        }
+        SetFailedAttempts(access != AccessLevel.None && access >= minimumLevel ? 0 : _failedAttempts + 1);
+        SaveFailedAttempts();
         return access;
     }
 

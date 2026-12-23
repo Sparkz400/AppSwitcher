@@ -13,11 +13,21 @@ public partial class MainViewModel
     private Dictionary<string, bool>? _unfilteredExpansion;
     [ObservableProperty] private string _quickFilter = "";
     [ObservableProperty] private string _shortcutStatus = "";
+    private Version? _availableVersion;
+    public string UpdateNotice => _availableVersion == null ? "" : LocalizationService.T("Update_Available", _availableVersion);
     public bool HasLauncherMatches => PinnedApps.Count > 0 || GroupedApps.Any(g => g.Apps.Count > 0);
     public bool IsTelemetryVisible => IsMenuOpen || _dashboardWindow != null || _settingsWindow != null;
     public bool IsMaintenancePaused => Maintenance?.IsPaused == true;
     public string MaintenanceStatus => Maintenance?.Status ?? LocalizationService.T("Maintenance_Inactive");
     public bool CanAdminister => CurrentAccessLevel == AccessLevel.Admin;
+
+    private void OnUpdateAvailable(Version version) => UiDispatcher.TryBeginInvoke(() =>
+    {
+        _availableVersion = version;
+        OnPropertyChanged(nameof(UpdateNotice));
+        // A kiosk operator cannot install it; the note in Settings is enough there.
+        if (!Settings.KioskMode) _notificationService.Show(UpdateNotice, NotificationType.Info);
+    });
 
     [RelayCommand]
     private void PauseMaintenance(string? minutes)
@@ -113,8 +123,8 @@ public partial class MainViewModel
             var launched = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var app in plan)
             {
-                await StartAppWithDependenciesAsync(app, apps, launched, "Workspace", ct,
-                    canLaunchApp: CanManageAppForCurrentAccess);
+                await _launcher.LaunchAsync(app, apps, launched, ct,
+                    canLaunchApp: CanManageAppForCurrentAccess, onStarted: AuditStart(actor, $"Workspace: {layout.Name}"));
             }
             foreach (var position in layout.Positions)
             {

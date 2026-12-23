@@ -1,12 +1,11 @@
 {
-  "Version": 10,
+  "Version": 13,
   "Settings": {
     "ButtonSize": 80,
     "Shape": "RoundedSquare",
     "BgColor": "#202429",
     "FgColor": "#FFFFFF",
     "IconStyle": "Hamburger",
-    "BorderColor": "#60666D",
     "ButtonOpacity": 1,
     "GlowEnabled": false,
     "MenuWidth": 390,

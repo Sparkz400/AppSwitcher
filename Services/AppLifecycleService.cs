@@ -6,7 +6,11 @@ public enum AppStopMode
 {
     ForceKill,
     Restart,
-    Shutdown
+    Shutdown,
+    /// <summary>Asks the app to close; throws <see cref="AppStillOpenException"/> instead of killing it.</summary>
+    Close,
+    /// <summary>Kills an app that stayed open after <see cref="Close"/>; its pre-stop hook has already run.</summary>
+    ForceKillAfterClose
 }
 
 public enum AppLaunchKind
@@ -71,6 +75,10 @@ internal sealed class AppHookExecutionException : AppLifecycleException
 
 internal sealed class AppStoppedBeforeReadyException(AppItem app)
     : AppLifecycleException(LocalizationService.T("Readiness_Stopped", app.Name));
+
+/// <summary>The app was asked to close but is still open, for example because it asks whether to save.</summary>
+internal sealed class AppStillOpenException(AppItem app)
+    : AppLifecycleException(LocalizationService.T("Msg_StopFailed", app.Name, LocalizationService.T("Msg_StopStillRunning")));
 
 internal sealed class AppStopFailedException : AppLifecycleException
 {
@@ -276,6 +284,7 @@ internal sealed class ProcessHookRunner : IAppHookRunner
 internal sealed class AppLifecycleService : IAppLifecycleService
 {
     private static readonly TimeSpan ForceKillWaitTimeout = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan CloseWaitTimeout = TimeSpan.FromSeconds(10);
     private readonly ProcessHelper _processHelper;
     private readonly IAppHookRunner _hookRunner;
     private readonly IServiceProvider _services;
@@ -372,13 +381,24 @@ internal sealed class AppLifecycleService : IAppLifecycleService
             if (!_processHelper.IsAppRunning(app.ProcessTarget))
                 return;
 
-            await RunPreHookAsync(app, AppLifecycleHookStage.PreStop, ct);
+            if (mode != AppStopMode.ForceKillAfterClose)
+                await RunPreHookAsync(app, AppLifecycleHookStage.PreStop, ct);
             ct.ThrowIfCancellationRequested();
             MarkExpectedStop(app);
 
             switch (mode)
             {
+                case AppStopMode.Close:
+                    // Without a window nothing can receive the request, so ask at once instead of waiting.
+                    if (_processHelper.GetMainWindowHandle(app.ProcessTarget) != IntPtr.Zero)
+                    {
+                        _processHelper.CloseApp(app.ProcessTarget);
+                        await WaitUntilAsync(() => !_processHelper.IsAppRunning(app.ProcessTarget), CloseWaitTimeout, ct);
+                    }
+                    if (_processHelper.IsAppRunning(app.ProcessTarget)) throw new AppStillOpenException(app);
+                    break;
                 case AppStopMode.ForceKill:
+                case AppStopMode.ForceKillAfterClose:
                     _processHelper.KillApp(app.ProcessTarget);
                     await WaitForStoppedAsync(app, ForceKillWaitTimeout, ct);
                     break;

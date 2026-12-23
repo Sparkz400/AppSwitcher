@@ -117,7 +117,7 @@ public class ConfigDiffService
             changes.Add(new("settings.bgcolor", $"BgColor: {oldS.BgColor} → {newS.BgColor}"));
         if (oldS.FgColor != newS.FgColor) changes.Add(new("settings.fgcolor", "Launcher foreground color changed"));
         if (oldS.IconStyle != newS.IconStyle) changes.Add(new("settings.iconstyle", "Launcher icon changed"));
-        if (oldS.BorderColor != newS.BorderColor) changes.Add(new("settings.bordercolor", "Launcher border color changed"));
+        if (oldS.CheckForUpdates != newS.CheckForUpdates) changes.Add(new("settings.checkforupdates", $"CheckForUpdates: {oldS.CheckForUpdates} → {newS.CheckForUpdates}"));
         if (oldS.ButtonOpacity != newS.ButtonOpacity) changes.Add(new("settings.buttonopacity", "Launcher opacity changed"));
         if (oldS.GlowEnabled != newS.GlowEnabled) changes.Add(new("settings.glowenabled", "Launcher glow changed"));
         if (oldS.MenuWidth != newS.MenuWidth) changes.Add(new("settings.menuwidth", "Launcher menu width changed"));
@@ -208,7 +208,9 @@ public class ConfigDiffService
             AddAppPropertyChange(changes, name, "Schedule", oldApp.ScheduleTime != newApp.ScheduleTime);
             AddAppPropertyChange(changes, name, "ScheduleRestart", oldApp.ScheduleRestartTime != newApp.ScheduleRestartTime);
             AddAppPropertyChange(changes, name, "ScheduleShutdown", oldApp.ScheduleShutdownTime != newApp.ScheduleShutdownTime);
-            AddAppPropertyChange(changes, name, "DependsOn", oldApp.DependsOn != newApp.DependsOn);
+            AddAppPropertyChange(changes, name, "DependsOn", !oldApp.DependsOn.SequenceEqual(newApp.DependsOn, StringComparer.Ordinal));
+            AddAppPropertyChange(changes, name, "ScheduleDays", oldApp.ScheduleDays != newApp.ScheduleDays);
+            AddAppPropertyChange(changes, name, "CatchUpMissedLaunch", oldApp.CatchUpMissedLaunch != newApp.CatchUpMissedLaunch);
             AddAppPropertyChange(changes, name, "Readiness", oldApp.Readiness != newApp.Readiness || oldApp.ReadinessTimeoutSeconds != newApp.ReadinessTimeoutSeconds);
             AddAppPropertyChange(changes, name, "HealthCheck", oldApp.HealthCheckUrl != newApp.HealthCheckUrl);
             AddAppPropertyChange(changes, name, "MemoryThreshold", oldApp.MemoryThresholdMB != newApp.MemoryThresholdMB);

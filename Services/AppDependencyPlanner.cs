@@ -28,17 +28,13 @@ internal static class AppDependencyPlanner
                     return;
 
                 if (!visiting.Add(name))
-                    throw new InvalidOperationException($"Circular dependency detected while planning launch for '{name}'.");
+                    throw new InvalidOperationException(LocalizationService.T("Diag_CircularDependency", name));
             }
 
-            if (!string.IsNullOrWhiteSpace(app.DependsOn))
+            foreach (var dependencyName in app.DependsOn)
             {
-                var dependencyName = app.DependsOn.Trim();
-                if (!appsByName.TryGetValue(dependencyName, out var dependency))
-                {
-                    throw new InvalidOperationException(
-                        $"Dependency '{dependencyName}' is not configured for '{app.Name}'.");
-                }
+                if (!appsByName.TryGetValue(dependencyName.Trim(), out var dependency))
+                    throw new InvalidOperationException(LocalizationService.T("Diag_DependencyNotFound", dependencyName));
 
                 Visit(dependency);
             }
@@ -75,11 +71,9 @@ internal static class AppDependencyPlanner
             if (!string.IsNullOrEmpty(name) && !visited.Add(name))
                 return;
 
-            if (!string.IsNullOrWhiteSpace(app.DependsOn)
-                && appsByName.TryGetValue(app.DependsOn.Trim(), out var dependency))
-            {
-                Visit(dependency);
-            }
+            foreach (var dependencyName in app.DependsOn)
+                if (appsByName.TryGetValue(dependencyName.Trim(), out var dependency))
+                    Visit(dependency);
 
             order.Insert(0, app);
         }

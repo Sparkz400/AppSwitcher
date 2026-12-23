@@ -28,6 +28,21 @@ public enum AppTargetKind { Native, Website }
 public enum BrowserKind { Chrome, Edge, Firefox }
 public enum ReadinessMode { None, Process, Window, Http }
 
+// Bit n is DayOfWeek n.
+[Flags]
+public enum ScheduleDays
+{
+    None = 0,
+    Sunday = 1,
+    Monday = 2,
+    Tuesday = 4,
+    Wednesday = 8,
+    Thursday = 16,
+    Friday = 32,
+    Saturday = 64,
+    All = 127
+}
+
 public enum WindowPlacementMode
 {
     None,
@@ -144,7 +159,6 @@ public partial class AppSettings : ObservableObject
     [ObservableProperty] private string _bgColor = "#2c3e50";
     [ObservableProperty] private string _fgColor = "#ecf0f1";
     [ObservableProperty] private string _iconStyle = "Hamburger";
-    [ObservableProperty] private string _borderColor = "#3e4152";
     [ObservableProperty] private double _buttonOpacity = 1.0;
     [ObservableProperty] private bool _glowEnabled = false;
     [ObservableProperty] private double _menuWidth = 390;
@@ -165,6 +179,9 @@ public partial class AppSettings : ObservableObject
     [ObservableProperty] private int _sessionTimeoutMinutes = 0;
 
     [ObservableProperty] private bool _globalShortcutEnabled;
+
+    // Ask GitHub once a day whether a newer release exists; nothing is downloaded or installed
+    [ObservableProperty] private bool _checkForUpdates = true;
 
     // Theme
     [ObservableProperty] private string _theme = "Dark";
@@ -227,8 +244,9 @@ public partial class AppItem : ObservableObject
     [ObservableProperty] private string _postStopHookPath = "";
     [ObservableProperty] private string _postStopHookArgs = "";
 
-    // Dependencies: name of another app that must be running before this one launches
-    [ObservableProperty] private string _dependsOn = "";
+    // Dependencies: names of the apps that must be running before this one launches
+    [property: JsonConverter(typeof(DependencyNamesJsonConverter))]
+    [ObservableProperty] private string[] _dependsOn = [];
 
     // Delay in ms after dependency is satisfied before launching
     [ObservableProperty] private int _launchDelay = 0;
@@ -244,6 +262,12 @@ public partial class AppItem : ObservableObject
 
     // Scheduled shutdown time (HH:mm), empty = disabled
     [ObservableProperty] private string _scheduleShutdownTime = "";
+
+    // Weekdays on which all three times above apply
+    [ObservableProperty] private ScheduleDays _scheduleDays = ScheduleDays.All;
+
+    // Start once when AppSwitcher starts, or the PC wakes, after today's launch time has passed
+    [ObservableProperty] private bool _catchUpMissedLaunch;
 
     // HTTP health check URL (optional)
     [ObservableProperty] private string _healthCheckUrl = "";
@@ -413,6 +437,23 @@ public partial class GroupNameEntry : ObservableObject
     [ObservableProperty] private string _name = "";
 }
 
+/// <summary>Reads the single dependency name written up to configuration version 12 as well as the current list.</summary>
+public sealed class DependencyNamesJsonConverter : JsonConverter<string[]>
+{
+    public override bool HandleNull => true;
+
+    public override string[] Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        OperatorScopeSettings.NormalizeEntries(reader.TokenType switch
+        {
+            JsonTokenType.Null => [],
+            JsonTokenType.String => [reader.GetString()!],
+            _ => JsonSerializer.Deserialize<string[]>(ref reader, options)
+        });
+
+    public override void Write(Utf8JsonWriter writer, string[] value, JsonSerializerOptions options) =>
+        JsonSerializer.Serialize(writer, value ?? [], options);
+}
+
 /// <summary>
 /// Handles deserialization of Groups from both legacy format (string array)
 /// and new format (GroupDefinition array) for backward compatibility.
@@ -466,7 +507,8 @@ public class GroupListJsonConverter : JsonConverter<List<GroupDefinition>>
 
 public class ConfigRoot
 {
-    public int Version { get; set; } = 12;
+    public const int CurrentVersion = 13;
+    public int Version { get; set; } = CurrentVersion;
     public AppSettings Settings { get; set; } = new();
 
     [JsonConverter(typeof(GroupListJsonConverter))]

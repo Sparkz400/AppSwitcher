@@ -2,13 +2,27 @@
 
 ## Unreleased
 
-- Make workspace repair practical: Settings → Layouts shows each workspace's apps and groups, flags missing (renamed or deleted) members, and lets you replace, remove or add individual members without recapturing. Deleting or replacing a layout now states what it contains. Configuration remains schema 12.
+- **New:**
+  - Start AppSwitcher at Windows sign-in (System → Launcher).
+  - Closing an application asks it to close first. Only if it stays open does AppSwitcher offer **End now**. This also applies to groups.
+  - Schedules can be limited to weekdays, and a missed start can be caught up later the same day.
+  - An application can depend on several others.
+  - A note appears when a newer release is available. This asks GitHub once a day and can be switched off; nothing is installed. See [privacy](https://github.com/Sparkz400/AppSwitcher/blob/main/docs/PRIVACY.md).
+- **Fixed:**
+  - The watchdog keeps trying after a failed restart instead of giving up silently.
+  - The audit log now records application and group starts, watchdog acknowledgements and scheduled actions.
+  - Restarting AppSwitcher no longer resets the delay after wrong PIN entries.
+  - Start errors appear in the selected language.
+- **Removed:** the unused `BorderColor` setting, the browser-store bundle (a release now has six files), the signing scripts and outdated release documents.
+- The configuration is now schema 13. Existing settings are converted; to go back to 1.2.0 you need the configuration backup from before the update.
+- Dependencies: Microsoft.Extensions and System.Management 11.0.1.
+
+- Make workspace repair practical: Settings → Layouts shows each workspace's apps and groups, flags missing (renamed or deleted) members, and lets you replace, remove or add individual members without recapturing. Deleting or replacing a layout now states what it contains.
 - Browser extension 1.2.0 (the bundled Firefox file is signed by Mozilla):
   - Closing the marker tab first is handled, and child tabs opened into the managed group resolve to the website.
   - Reconnect attempts back off up to 60 seconds while AppSwitcher is closed.
   - A close the page refuses ("Leave site?" answered with Stay) keeps the website usable instead of failing every later open with Recovering.
   - To update: Chrome and Edge, run Settings → Browsers → Set up again and reload the extension. Firefox, install the new signed file in each profile with **Install Add-on From File**.
-  - Store upload bundles move to 1.2.1.
 - Fix findings from the 5 December code audit:
   - **Supervision.**
     - A restarted app that exits again before the first process check now counts as another crash, so the watchdog keeps retrying and opens its circuit instead of stopping silently.

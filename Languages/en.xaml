@@ -182,10 +182,9 @@
     <!-- Settings: Schedule / Dependencies / Monitor -->
     <sys:String x:Key="Settings_Schedule">Schedule</sys:String>
     <sys:String x:Key="Settings_ScheduleTime">Start</sys:String>
-    <sys:String x:Key="Settings_ScheduleHint">Daily · HH:mm · blank = off</sys:String>
-    <sys:String x:Key="Settings_Dependencies">Dependencies</sys:String>
-    <sys:String x:Key="Settings_DependsOn">Depends on App:</sys:String>
-    <sys:String x:Key="Settings_DependsOnHint">Start this app first.</sys:String>
+    <sys:String x:Key="Settings_ScheduleHint">HH:mm · blank = off</sys:String>
+    <sys:String x:Key="Settings_DependsOn">Start these applications first</sys:String>
+    <sys:String x:Key="Settings_DependsOnHint">AppSwitcher starts the ticked applications before this one.</sys:String>
     <sys:String x:Key="Settings_LaunchDelay">Launch Delay (ms):</sys:String>
     <sys:String x:Key="Settings_LaunchDelayHint">After the required app starts.</sys:String>
     <sys:String x:Key="Settings_Monitor">Monitor</sys:String>
@@ -283,7 +282,7 @@
     <!-- Confirmation -->
     <sys:String x:Key="Settings_RequireConfirmation">Confirm manual termination</sys:String>
     <sys:String x:Key="Msg_ConfirmKillApp">Are you sure you want to close "{0}"?</sys:String>
-    <sys:String x:Key="Msg_ConfirmKillWarning">The app will be terminated immediately. Unsaved data may be lost.</sys:String>
+    <sys:String x:Key="Msg_ConfirmKillWarning">The app is asked to close first. If it stays open, you can end it at once.</sys:String>
 
     <!-- Favorites -->
     <sys:String x:Key="Settings_PinToTop">Pin to top of menu (Favorite)</sys:String>
@@ -457,7 +456,7 @@
     <sys:String x:Key="UI_DeleteAppConfirm">Remove “{0}” from this configuration? The application file will remain on disk.</sys:String>
     <sys:String x:Key="UI_ConfirmAcknowledge">Resume automatic recovery for “{0}”? Check the reported failure before continuing.</sys:String>
     <sys:String x:Key="UI_ConfirmStartGroup">Start the applications in “{0}”?</sys:String>
-    <sys:String x:Key="UI_ConfirmStopGroup">Stop the applications in “{0}”? Unsaved application data may be lost.</sys:String>
+    <sys:String x:Key="UI_ConfirmStopGroup">Close the applications in “{0}”? Applications that stay open can then be ended at once.</sys:String>
     <sys:String x:Key="UI_Confirm">Continue</sys:String>
     <sys:String x:Key="UI_Delete">Remove</sys:String>
     <sys:String x:Key="UI_EmptyHistory">No history entries yet.</sys:String>
@@ -558,7 +557,7 @@
     <sys:String x:Key="Browser_CheckTimeout">The browser did not respond in time. Check that the paired profile and extension are running.</sys:String>
     <sys:String x:Key="Browser_CheckedAt">Checked {0}</sys:String>
 <sys:String x:Key="UI_Details">Details</sys:String>
-    <sys:String x:Key="UI_DailySchedules">Daily schedules</sys:String>
+    <sys:String x:Key="UI_DailySchedules">Schedules</sys:String>
     <sys:String x:Key="UI_StartupOrder">Startup order &amp; readiness</sys:String>
     <sys:String x:Key="UI_HealthChecks">Health checks &amp; memory alert</sys:String>
     <sys:String x:Key="UI_ConnectionOptions">Connection overrides</sys:String>
@@ -687,4 +686,23 @@
 <sys:String x:Key="UI_FieldValueInvalid">Enter a valid value.</sys:String>
 <sys:String x:Key="UI_DeleteGroupConfirm">Remove group {0}?</sys:String>
 <sys:String x:Key="UI_DeleteGroupReferences">These apps become ungrouped: {0}. Remove the group from these workspaces: {1}.</sys:String>
+<sys:String x:Key="Settings_ScheduleDays">Days</sys:String>
+<sys:String x:Key="Settings_CatchUp">Catch up a missed start</sys:String>
+<sys:String x:Key="Settings_CatchUpHint">If AppSwitcher or the PC was off at the start time, the application starts later the same day, unless its stop time has already passed.</sys:String>
+<sys:String x:Key="Diag_NoScheduleDays">Select at least one day for the schedule</sys:String>
+<sys:String x:Key="Settings_StartWithWindows">Start AppSwitcher when I sign in to Windows (takes effect at once)</sys:String>
+<sys:String x:Key="Settings_CheckForUpdates">Tell me about new versions (asks GitHub once a day)</sys:String>
+<sys:String x:Key="Update_Available">AppSwitcher {0} is available: github.com/Sparkz400/AppSwitcher/releases</sys:String>
+<sys:String x:Key="Msg_StillOpen">Still open: {0}</sys:String>
+<sys:String x:Key="Msg_StillOpenDetails">The application may be waiting for an answer, for example whether to save. If you end it now, unsaved data is lost.</sys:String>
+<sys:String x:Key="Main_KillNow">End now</sys:String>
+<sys:String x:Key="Launch_OutsideScope">“{0}” is not released for operators.</sys:String>
+<sys:String x:Key="Launch_DependencyNotRunning">The required application “{0}” is not running.</sys:String>
+<sys:String x:Key="Launch_NetworkPathUnavailable">Network path not available: {0}</sys:String>
+<sys:String x:Key="AuditEvent_AppStarted">Application started</sys:String>
+<sys:String x:Key="AuditEvent_WatchdogAcknowledged">Watchdog stop acknowledged</sys:String>
+<sys:String x:Key="AuditEvent_ScheduledLaunch">Scheduled start</sys:String>
+<sys:String x:Key="AuditEvent_ScheduledRestart">Scheduled restart</sys:String>
+<sys:String x:Key="AuditEvent_ScheduledShutdown">Scheduled stop</sys:String>
+<sys:String x:Key="AuditEvent_AutostartChanged">Start with Windows changed</sys:String>
 </ResourceDictionary>

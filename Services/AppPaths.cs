@@ -57,6 +57,10 @@ public static class AppPaths
 
     public static string WatchdogCircuitFilePath => Path.Combine(DataDirectory, "watchdog_circuits.json");
 
+    public static string PinAttemptsFilePath => Path.Combine(DataDirectory, "pin_attempts");
+
+    public static string ScheduledLaunchesFilePath => Path.Combine(DataDirectory, "scheduled_launches.json");
+
     // Only the folder next to the exe: the working directory is whatever a shortcut or shell says and is not ours.
     public static IEnumerable<string> GetLegacyConfigPaths() =>
         new[] { Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "app_config.json") }

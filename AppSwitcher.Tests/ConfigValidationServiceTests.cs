@@ -31,9 +31,9 @@ public class ConfigValidationServiceTests
         {
             Apps =
             [
-                new AppItem { Name = "A", Path = "a.exe", DependsOn = "B" },
-                new AppItem { Name = "B", Path = "b.exe", DependsOn = "A" },
-                new AppItem { Name = "Self", Path = "self.exe", DependsOn = "Self" }
+                new AppItem { Name = "A", Path = "a.exe", DependsOn = ["B"] },
+                new AppItem { Name = "B", Path = "b.exe", DependsOn = ["A"] },
+                new AppItem { Name = "Self", Path = "self.exe", DependsOn = ["Self"] }
             ]
         };
 

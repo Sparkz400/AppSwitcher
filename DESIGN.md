@@ -29,4 +29,4 @@ AppSwitcher uses one restrained visual system for a compact operator launcher, a
 
 Preserve existing tests and add focused checks for new navigation, presentation state, permissions, localization, and configuration compatibility. Inspect actual WPF renders in both themes and languages, at compact/desktop sizes and scaled layouts. Verify touch targets, keyboard focus, long names, faults, and empty data. Record the scope and limitations of native and hardware evidence.
 
-See [researched UX priorities](docs/UX_PRIORITIES.md) for the current scope and proposed next additions. Exercise both collapsed and expanded settings, including validation and search into hidden controls.
+Exercise both collapsed and expanded settings, including validation and search into hidden controls.

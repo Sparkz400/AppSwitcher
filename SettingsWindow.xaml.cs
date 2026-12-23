@@ -146,6 +146,7 @@ public partial class SettingsWindow : Window
                 ComboBox combo when combo.GetBindingExpression(ComboBox.SelectedValueProperty) != null => ComboBox.SelectedValueProperty,
                 ComboBox combo when combo.GetBindingExpression(ComboBox.SelectedIndexProperty) != null => ComboBox.SelectedIndexProperty,
                 ComboBox => ComboBox.SelectedItemProperty,
+                ItemsControl => ItemsControl.ItemsSourceProperty,
                 Slider => Slider.ValueProperty,
                 Button => Button.CommandProperty,
                 _ => null
@@ -156,7 +157,7 @@ public partial class SettingsWindow : Window
             await Dispatcher.Yield(DispatcherPriority.Loaded);
             if (!IsLoaded || !control.IsVisible) continue;
             control.BringIntoView();
-            control.Focus();
+            if (!control.Focus()) control.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
             return;
         }
         tabs?.Focus();

@@ -37,6 +37,29 @@ public class AppLifecycleServiceTests
     }
 
     [Fact]
+    public async Task Close_Never_Kills_And_The_Confirmed_Kill_Runs_Each_Hook_Once()
+    {
+        var helper = new TestProcessHelper { IsRunningNow = true };
+        var hooks = new TestHookRunner();
+        var service = CreateService(helper, hooks);
+        await Assert.ThrowsAsync<AppStillOpenException>(() => service.StopAsync(CreateApp(), AppStopMode.Close));
+        Assert.Equal(0, helper.KillCalls);
+        await service.StopAsync(CreateApp(), AppStopMode.ForceKillAfterClose);
+        Assert.Equal(1, helper.KillCalls);
+        Assert.Equal([AppLifecycleHookStage.PreStop, AppLifecycleHookStage.PostStop], hooks.Stages);
+    }
+
+    [Fact]
+    public async Task Close_Ends_An_App_That_Reacts_Without_Killing_It()
+    {
+        var helper = new TestProcessHelper { IsRunningNow = true, CloseStopsProcess = true, MainWindow = 1 };
+        await CreateService(helper, new TestHookRunner()).StopAsync(CreateApp(), AppStopMode.Close);
+        Assert.Equal(1, helper.CloseCalls);
+        Assert.Equal(0, helper.KillCalls);
+        Assert.False(helper.IsRunningNow);
+    }
+
+    [Fact]
     public async Task Website_Force_Stop_Closes_Only_The_Managed_Tab()
     {
         var helper = new TestProcessHelper { IsRunningNow = true };
@@ -217,6 +240,8 @@ public class AppLifecycleServiceTests
         }
 
         public bool IsRunningNow { get; set; }
+        public IntPtr MainWindow { get; init; }
+        public override IntPtr GetMainWindowHandle(AppProcessTarget target) => MainWindow;
         public bool CloseStopsProcess { get; set; }
         public bool KillStopsProcess { get; set; } = true;
         public int StartCalls { get; private set; }

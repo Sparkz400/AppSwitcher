@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using System.Threading;
 
 namespace AppSwitcher;
@@ -121,7 +120,7 @@ public partial class App : Application
         services.AddSingleton<IWatchdogCircuitStore, FileWatchdogCircuitStore>();
         services.AddSingleton<WatchdogService>();
         services.AddSingleton<NotificationService>();
-        services.AddSingleton<SecurityService>();
+        services.AddSingleton(sp => new SecurityService(sp.GetRequiredService<TimeProvider>(), AppPaths.PinAttemptsFilePath));
         services.AddSingleton<ConfigDiffService>();
         services.AddSingleton<AuditLogService>();
         services.AddSingleton<ThemeService>();
@@ -134,7 +133,16 @@ public partial class App : Application
         services.AddSingleton<ConfigValidationService>();
         services.AddSingleton<CrashHistoryService>();
         services.AddSingleton<AppVersionService>();
-        services.AddSingleton<SchedulerService>();
+        services.AddSingleton<UpdateCheckService>();
+        services.AddSingleton(sp => new SchedulerService(
+            sp.GetRequiredService<ILogger<SchedulerService>>(),
+            sp.GetRequiredService<ProcessHelper>(),
+            sp.GetRequiredService<IAppLifecycleService>(),
+            sp.GetRequiredService<NotificationService>(),
+            sp.GetRequiredService<MaintenanceService>(),
+            sp.GetRequiredService<AppReadinessService>(),
+            sp.GetRequiredService<AuditLogService>(),
+            AppPaths.ScheduledLaunchesFilePath));
         services.AddSingleton(sp => new MainViewModel(
             sp.GetRequiredService<ConfigService>(),
             sp.GetRequiredService<ProcessHelper>(),
@@ -158,7 +166,8 @@ public partial class App : Application
             sp.GetRequiredService<AppVersionService>(),
             sp.GetRequiredService<ILogger<MainViewModel>>(),
             sp.GetRequiredService<MaintenanceService>(),
-            sp.GetRequiredService<AppReadinessService>()));
+            sp.GetRequiredService<AppReadinessService>(),
+            sp.GetRequiredService<UpdateCheckService>()));
         services.AddSingleton<MainWindow>();
 
         return services.BuildServiceProvider(new ServiceProviderOptions
@@ -216,7 +225,7 @@ public partial class App : Application
         var posY = settings.PosY;
         var positionCorrected = false;
 
-        if (!IsPositionOnScreen(posX, posY))
+        if (!MonitorHelper.GetDisplays().Any(display => display.Bounds.Contains(new Point(posX * display.DpiScale, posY * display.DpiScale))))
         {
             var workArea = MonitorHelper.GetCursorWorkArea();
             posX = workArea.Left + 100;
@@ -236,43 +245,6 @@ public partial class App : Application
         window.Left = settings.PosX = posX;
         window.Top = settings.PosY = posY;
         return positionCorrected;
-    }
-
-    /// <summary>
-    /// Checks whether the given WPF position lands on an actual monitor
-    /// by using MonitorFromPoint with MONITOR_DEFAULTTONULL.
-    /// </summary>
-    private static bool IsPositionOnScreen(double wpfX, double wpfY)
-    {
-        var hdc = GetDC(IntPtr.Zero);
-        double dpiScale = GetDeviceCaps(hdc, 88 /* LOGPIXELSX */) / 96.0;
-        ReleaseDC(IntPtr.Zero, hdc);
-
-        int px = (int)(wpfX * dpiScale);
-        int py = (int)(wpfY * dpiScale);
-
-        const int MONITOR_DEFAULTTONULL = 0;
-        var hMonitor = MonitorFromPoint(new POINT(px, py), MONITOR_DEFAULTTONULL);
-        return hMonitor != IntPtr.Zero;
-    }
-
-    [LibraryImport("user32.dll")]
-    private static partial IntPtr MonitorFromPoint(POINT pt, int flags);
-
-    [LibraryImport("user32.dll")]
-    private static partial IntPtr GetDC(IntPtr hwnd);
-
-    [LibraryImport("user32.dll")]
-    private static partial int ReleaseDC(IntPtr hwnd, IntPtr hdc);
-
-    [LibraryImport("gdi32.dll")]
-    private static partial int GetDeviceCaps(IntPtr hdc, int index);
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct POINT(int x, int y)
-    {
-        public int X = x;
-        public int Y = y;
     }
 
     private void OnSystemParametersChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -348,105 +320,4 @@ public partial class App : Application
         _instance?.Dispose();
         base.OnExit(e);
     }
-}
-
-/// <summary>
-/// Helper for enumerating monitor work areas via Win32 EnumDisplayMonitors.
-/// Returns rectangles in physical pixels (suitable for WPF positioning after DPI conversion).
-/// </summary>
-public static partial class MonitorHelper
-{
-    private const int MonitorDefaultToNearest = 2;
-
-    // EnumDisplayMonitors uses a delegate callback and must remain DllImport
-    private delegate bool MonitorEnumProc(IntPtr hMonitor, IntPtr hdcMonitor, ref RECT lprcMonitor, IntPtr dwData);
-
-    [DllImport("user32.dll")]
-    private static extern bool EnumDisplayMonitors(IntPtr hdc, IntPtr lprcClip, MonitorEnumProc lpfnEnum, IntPtr dwData);
-
-    [DllImport("user32.dll")]
-    private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
-
-    [LibraryImport("user32.dll")]
-    private static partial IntPtr MonitorFromPoint(POINT pt, int flags);
-
-    [LibraryImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool GetCursorPos(out POINT lpPoint);
-
-    [LibraryImport("user32.dll")]
-    private static partial IntPtr GetDC(IntPtr hwnd);
-
-    [LibraryImport("user32.dll")]
-    private static partial int ReleaseDC(IntPtr hwnd, IntPtr hdc);
-
-    [LibraryImport("gdi32.dll")]
-    private static partial int GetDeviceCaps(IntPtr hdc, int index);
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct RECT { public int Left, Top, Right, Bottom; }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct POINT { public int X, Y; }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct MONITORINFO
-    {
-        public uint cbSize;
-        public RECT rcMonitor;
-        public RECT rcWork;
-        public uint dwFlags;
-    }
-
-    /// <summary>
-    /// Returns WPF-coordinate work areas for all connected monitors.
-    /// </summary>
-    public static List<Rect> GetMonitorWorkAreas()
-        => GetDisplays().Select(display => display.WpfWorkArea).ToList();
-
-    public static Rect GetCursorWorkArea()
-    {
-        if (!GetCursorPos(out var cursor))
-            return GetMonitorWorkAreas().FirstOrDefault();
-
-        var hMonitor = MonitorFromPoint(cursor, MonitorDefaultToNearest);
-        if (hMonitor == IntPtr.Zero)
-            return GetMonitorWorkAreas().FirstOrDefault();
-
-        var info = new MONITORINFO { cbSize = (uint)Marshal.SizeOf<MONITORINFO>() };
-        if (!GetMonitorInfo(hMonitor, ref info))
-            return GetMonitorWorkAreas().FirstOrDefault();
-
-        return ToWpfRect(info.rcWork, GetDpiScale());
-    }
-
-    private static Rect ToWpfRect(RECT rect, double dpiScale) =>
-        new(
-            rect.Left / dpiScale,
-            rect.Top / dpiScale,
-            (rect.Right - rect.Left) / dpiScale,
-            (rect.Bottom - rect.Top) / dpiScale);
-
-    private static double GetDpiScale()
-    {
-        var hdc = GetDC(IntPtr.Zero);
-        try
-        {
-            return GetDeviceCaps(hdc, 88) / 96.0;
-        }
-        finally
-        {
-            ReleaseDC(IntPtr.Zero, hdc);
-        }
-    }
-}
-
-public class BoolToThicknessConverter : IValueConverter
-{
-    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
-    {
-        return (value is bool b && b) ? new Thickness(3) : new Thickness(0);
-    }
-    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
-        => throw new NotImplementedException();
 }

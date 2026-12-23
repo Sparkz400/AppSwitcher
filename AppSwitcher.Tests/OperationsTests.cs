@@ -53,7 +53,7 @@ public class OperationsTests
             new NotificationService(), new CrashHistoryService(NullLogger<CrashHistoryService>.Instance));
         using var scheduler = new SchedulerService(NullLogger<SchedulerService>.Instance, helper, lifecycle, new NotificationService(), readiness: readiness);
         var dependency = new AppItem { Name = "Database", Path = "db.exe", Readiness = ReadinessMode.Window, ReadinessTimeoutSeconds = 1 };
-        var app = new AppItem { Name = "Client", Path = "client.exe", DependsOn = "Database", ScheduleTime = DateTime.Now.ToString("HH:mm") };
+        var app = new AppItem { Name = "Client", Path = "client.exe", DependsOn = ["Database"], ScheduleTime = DateTime.Now.ToString("HH:mm") };
         await scheduler.CheckSchedulesAsync(() => [dependency, app], default);
         Assert.Empty(lifecycle.Launched);
     }
@@ -157,8 +157,8 @@ public class OperationsTests
     public void Workspace_Uses_Identity_After_Rename_And_Includes_Group_Dependencies_Once()
     {
         var database = new AppItem { Name = "Database", Path = "db.exe" };
-        var renamed = new AppItem { Name = "Renamed", Path = "ui.exe", Group = "production", DependsOn = "Database" };
-        var other = new AppItem { Name = "Other", Path = "other.exe", Group = "production", DependsOn = "Database" };
+        var renamed = new AppItem { Name = "Renamed", Path = "ui.exe", Group = "production", DependsOn = ["Database"] };
+        var other = new AppItem { Name = "Other", Path = "other.exe", Group = "production", DependsOn = ["Database"] };
         var layout = new ScreenLayout { AppIds = [renamed.AppId], GroupKeys = ["production"],
             Positions = [new WindowPosition { AppId = renamed.AppId, AppName = "Old name" }] };
         Assert.Equal([database, renamed, other], WorkspacePlanner.Resolve(layout, [database, renamed, other]));
@@ -169,7 +169,7 @@ public class OperationsTests
     [Fact]
     public async Task Workspace_Rejects_Operator_Scope_Before_Any_Launch()
     {
-        var allowed = new AppItem { Name = "Allowed", Path = "allowed.exe", DependsOn = "Forbidden" };
+        var allowed = new AppItem { Name = "Allowed", Path = "allowed.exe", DependsOn = ["Forbidden"] };
         var forbidden = new AppItem { Name = "Forbidden", Path = "forbidden.exe" };
         using var fixture = await MainViewModelAuditTests.CreateHarnessAsync(new ConfigRoot
         {

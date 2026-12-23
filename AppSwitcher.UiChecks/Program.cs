@@ -44,7 +44,6 @@ internal static partial class Program
             app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri(uri, UriKind.Relative) });
         app.Resources["BoolToVis"] = new BooleanToVisibilityConverter();
         app.Resources["BoolToVisibilityConverter"] = new BooleanToVisibilityConverter();
-        app.Resources["BoolToThickness"] = new BoolToThicknessConverter();
         app.Resources["PathToIconConv"] = new PathToIconConverter();
         app.Resources["StringNotEmptyToVis"] = new StringNotEmptyToVisibilityConverter();
         app.Resources["BoolToExpanderIcon"] = new BoolToExpanderIconConverter();
@@ -387,9 +386,9 @@ internal static partial class Program
             "Search reveals and focuses a collapsed daily schedule");
         settings.SettingsSearch = "dependency order";
         settings.OpenSearchResultCommand.Execute(settings.SearchResults.Single()); await Render();
-        Check(settings.StartupOptionsExpanded && Keyboard.FocusedElement is TextBox dependency
-            && Descendants<ComboBox>(window).Any(combo => combo.IsKeyboardFocusWithin && combo.GetBindingExpression(ComboBox.TextProperty)?.ParentBinding.Path.Path == "SelectedApp.DependsOn"),
-            "Search reveals the editable dependency dropdown");
+        Check(settings.StartupOptionsExpanded && Keyboard.FocusedElement is CheckBox { DataContext: OperatorScopeOption dependency }
+            && settings.DependencyChoices.Contains(dependency),
+            "Search reveals the dependency checkboxes");
         settings.SettingsSearch = "health http"; await Render();
         settings.OpenSearchResultCommand.Execute(settings.SearchResults.Single()); await Render();
         Check(Keyboard.FocusedElement is TextBox healthBox && healthBox.GetBindingExpression(TextBox.TextProperty)?.ParentBinding.Path.Path == "SelectedApp.HealthCheckUrl",
