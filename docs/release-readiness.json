@@ -1,26 +1,29 @@
 {
-  "version": "1.2.0",
-  "qualifiedCommit": "452f05a7725cbbf04c4953224d05500ba0b5ad38",
+  "version": "1.3.0",
+  "qualifiedCommit": "6e5acad9581671407ed34a897dd1e9d69ee3b5eb",
   "publicationAuthorization": {
     "status": "approved-with-limitations",
-    "version": "1.2.0",
-    "approvedBy": "Sparkz400, repository owner; explicit publication instruction on 2026-11-03",
+    "version": "1.3.0",
+    "approvedBy": "Sparkz400, repository owner; explicit publication instruction on 2026-12-23",
     "deploymentAccepted": false,
-    "deferredGates": ["workstation", "offlineBrowsers"],
-    "evidence": "docs/RELEASE_ACCEPTANCE_1.2.0.md"
+    "deferredGates": [
+      "workstation",
+      "offlineBrowsers"
+    ],
+    "evidence": "docs/RELEASE_ACCEPTANCE_1.3.0.md"
   },
   "gates": {
     "workstation": {
       "status": "deferred",
       "reviewedBy": "Sparkz400, repository owner; publication with disclosed deployment limits",
-      "evidence": "docs/RELEASE_ACCEPTANCE_1.2.0.md",
-      "reason": "Target hardware, keyboard/visual feedback, kiosk, power interruption and representative full-shift acceptance remain unperformed; required before site deployment."
+      "evidence": "docs/RELEASE_ACCEPTANCE_1.3.0.md",
+      "reason": "Target hardware, keyboard/visual feedback, kiosk, reboot with Windows sign-in start, power interruption and a representative full shift remain unperformed; required before site deployment."
     },
     "offlineBrowsers": {
       "status": "deferred",
       "reviewedBy": "Sparkz400, repository owner; publication with disclosed installation limits",
-      "evidence": "docs/RELEASE_ACCEPTANCE_1.2.0.md",
-      "reason": "Persistent offline installation and browser restart tests passed; Chrome/Edge native folder-picker/manual installation walkthrough and site-specific browser/profile/policy acceptance remain unperformed."
+      "evidence": "docs/RELEASE_ACCEPTANCE_1.3.0.md",
+      "reason": "The browser extensions are unchanged since 1.2.0 and real browsers were not retested for 1.3.0. The Chrome/Edge manual installation walkthrough and site-specific browser/profile/policy acceptance remain unperformed."
     }
   }
 }
