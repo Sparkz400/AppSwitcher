@@ -118,7 +118,7 @@ public class ReleaseRegressionTests
         var original = new AppItem { Name = "A", Path = "a.exe" };
         using var fixture = await MainViewModelAuditTests.CreateHarnessAsync(new ConfigRoot
         {
-            Apps = [original, new() { Name = "B", Path = "b.exe", DependsOn = "A" }],
+            Apps = [original, new() { Name = "B", Path = "b.exe", DependsOn = ["A"] }],
             Settings = new() { OperatorScope = new() { AllowedAppNames = ["A"] } },
             Layouts = [new() { Name = "Layout", AppIds = [original.AppId], Positions = [new() { AppName = "A", Width = 800, Height = 600 }] }]
         });
@@ -129,14 +129,14 @@ public class ReleaseRegressionTests
         editor.Apps[0].Name = "B";
         Assert.Equal(["A"], editor.Settings.OperatorScope.AllowedAppNames);
         editor.Apps[0].Name = "Renamed";
-        Assert.Equal("Renamed", editor.Apps[1].DependsOn);
+        Assert.Equal(["Renamed"], editor.Apps[1].DependsOn);
         Assert.Equal(["Renamed"], editor.Settings.OperatorScope.AllowedAppNames);
         Assert.Equal("Renamed", editor.Layouts[0].Positions[0].AppName);
         fixture.ViewModel.SaveConfigInBackground();
         Assert.Null(fixture.ConfigService.LastSavedConfig);
         await editor.DiscardChangesAsync();
         Assert.Equal("A", editor.Apps[0].Name);
-        Assert.Equal("A", editor.Apps[1].DependsOn);
+        Assert.Equal(["A"], editor.Apps[1].DependsOn);
         Assert.False(editor.HasUnsavedChanges);
     }
 
@@ -145,7 +145,7 @@ public class ReleaseRegressionTests
     {
         using var fixture = await MainViewModelAuditTests.CreateHarnessAsync(new ConfigRoot
         {
-            Apps = [new() { Name = "W", Path = "w.exe", DependsOn = "B" }, new() { Name = "A", Path = "a.exe" }, new() { Name = "B", Path = "b.exe" }],
+            Apps = [new() { Name = "W", Path = "w.exe", DependsOn = ["B"] }, new() { Name = "A", Path = "a.exe" }, new() { Name = "B", Path = "b.exe" }],
             Settings = new() { OperatorScope = new() { AllowedAppNames = ["B"] } }
         });
         using var editor = new SettingsViewModel(fixture.ViewModel, fixture.ConfigService, new SecurityService(), fixture.NotificationService,
@@ -156,7 +156,7 @@ public class ReleaseRegressionTests
         await editor.DiscardChangesAsync();
         Assert.Equal(["W", "A", "B"], editor.Apps.Select(app => app.Name));
         Assert.Equal(["B"], editor.Settings.OperatorScope.AllowedAppNames);
-        Assert.Equal("B", editor.Apps[0].DependsOn);
+        Assert.Equal(["B"], editor.Apps[0].DependsOn);
         // Tracking follows the restored names, so a later rename still repairs references.
         editor.Apps[2].Name = "E";
         Assert.Equal(["E"], editor.Settings.OperatorScope.AllowedAppNames);

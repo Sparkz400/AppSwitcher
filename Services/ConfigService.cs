@@ -10,7 +10,7 @@ public class ConfigService : IDisposable
 {
     private const string ConfigFileName = "app_config.json";
     private const string BundledDefaultConfigResourceName = "AppSwitcher.DefaultConfig.app_config.json";
-    private const int CurrentVersion = 12;
+    private const int CurrentVersion = 13;
     private bool _migrationNeedsSave;
     private static readonly byte[] MagicHeader = [0x41, 0x53, 0x43, 0x45]; // "ASCE"
     private const int WatcherDebounceMilliseconds = 500;
@@ -201,76 +201,15 @@ public class ConfigService : IDisposable
 
         _logger.LogInformation("Migrating config from version {From} to {To}", config.Version, CurrentVersion);
 
-        if (config.Version < 2)
+        // Versions not listed here only added fields whose defaults need no conversion.
+        if (config.Version < 3 && config.Groups.Count == 0)
         {
-            // v1 → v2: Groups list was added
-            config.Groups ??= [];
-            _logger.LogInformation("Migration v1→v2: Ensured Groups list exists");
-        }
-
-        if (config.Version < 3)
-        {
-            // v2 → v3: Removed MainRadius, added DependsOn/Schedule/PreferredMonitor
-            // New fields have defaults, nothing to do for data migration
-            // Derive groups from apps if Groups list is empty but apps have groups
-            if (config.Groups.Count == 0)
-            {
-                var appGroups = config.Apps
-                    .Where(a => !string.IsNullOrEmpty(a.Group))
-                    .Select(a => a.Group)
-                    .Distinct()
-                    .ToList();
-                if (appGroups.Count > 0)
-                    config.Groups = appGroups.Select(g => new GroupDefinition
-                    {
-                        Key = g,
-                        Names = new Dictionary<string, string> { ["de"] = g, ["en"] = g }
-                    }).ToList();
-            }
-            _logger.LogInformation("Migration v2→v3: Applied new feature defaults");
-        }
-
-        if (config.Version < 4)
-        {
-            // v3 → v4: Added OperatorPasswordHash (defaults to empty, no data migration needed)
-            _logger.LogInformation("Migration v3→v4: Role-based access support added");
-        }
-
-        if (config.Version < 5)
-        {
-            // v4 → v5: Health checks, session timeout, scheduled restart/shutdown,
-            // resource monitoring, sort order, confirmation, favorites, screen layouts.
-            // All new fields have defaults, no data transformation needed.
-            config.Layouts ??= [];
-            _logger.LogInformation("Migration v4→v5: New features (health, layouts, favorites, etc.) added with defaults");
-        }
-
-        if (config.Version < 6)
-        {
-            // v5 → v6: Groups changed from List<string> to List<GroupDefinition>.
-            // The GroupListJsonConverter already handles legacy string arrays during deserialization,
-            // so Groups will be properly populated. Just ensure display names are initialized.
-            _logger.LogInformation("Migration v5→v6: Multilingual group names support added");
-        }
-
-        if (config.Version < 7)
-        {
-            // v6 → v7: Added operator app/group scope configuration.
-            config.Settings.OperatorScope ??= new OperatorScopeSettings();
-            config.Settings.OperatorScope.Normalize();
-            _logger.LogInformation("Migration v6→v7: Operator app/group scope added");
-        }
-
-        if (config.Version < 8)
-        {
-            // v7 → v8: Added per-app window policy settings.
-            _logger.LogInformation("Migration v7→v8: Window policy settings added with defaults");
-        }
-
-        if (config.Version < 9)
-        {
-            // v8 → v9: Per-app lifecycle hooks added with empty-string defaults.
-            _logger.LogInformation("Migration v8→v9: Lifecycle hooks support added");
+            config.Groups = config.Apps
+                .Where(a => !string.IsNullOrEmpty(a.Group))
+                .Select(a => a.Group)
+                .Distinct()
+                .Select(g => new GroupDefinition { Key = g, Names = new Dictionary<string, string> { ["de"] = g, ["en"] = g } })
+                .ToList();
         }
 
         if (config.Version < 12)

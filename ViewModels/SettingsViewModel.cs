@@ -219,11 +219,12 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     partial void OnSelectedAppChanged(AppItem? value)
     {
         RefreshMonitorChoices();
+        RefreshAppChoices();
         SelectedBrowserProfile = null;
         BrowserDiagnostic = "";
         RefreshBrowserProfiles();
         SchedulesExpanded = value != null && new[] { value.ScheduleTime, value.ScheduleRestartTime, value.ScheduleShutdownTime }.Any(time => !string.IsNullOrWhiteSpace(time));
-        StartupOptionsExpanded = value != null && (value.Readiness != ReadinessMode.None || !string.IsNullOrWhiteSpace(value.DependsOn) || value.LaunchDelay != 0);
+        StartupOptionsExpanded = value != null && (value.Readiness != ReadinessMode.None || value.DependsOn.Length > 0 || value.LaunchDelay != 0);
         HealthChecksExpanded = value != null && (!string.IsNullOrWhiteSpace(value.HealthCheckUrl) || value.MemoryThresholdMB != 0);
         WorkingFolderExpanded = !string.IsNullOrWhiteSpace(value?.WorkingDirectory);
         ConnectionOptionsExpanded = value != null && (!string.IsNullOrWhiteSpace(value.BrowserExecutablePath) || !string.IsNullOrWhiteSpace(value.BrowserProfileDirectory));
@@ -332,6 +333,8 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         if (e.PropertyName != nameof(AppItem.Name) && (e.PropertyName == null || PersistedAppProperties.Contains(e.PropertyName)))
             RefreshSaveState();
 
+        if (app == SelectedApp && e.PropertyName is nameof(AppItem.DependsOn) or nameof(AppItem.ScheduleDays)) RefreshAppChoices();
+
         if (e.PropertyName == nameof(AppItem.Name))
         {
             var previousName = _trackedAppNames.GetValueOrDefault(app, "");
@@ -342,8 +345,9 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
                 _trackedAppNames[app] = app.Name;
                 Settings.OperatorScope.RenameAppName(previousName, app.Name);
                 foreach (var dependent in Apps.Where(item => !string.IsNullOrWhiteSpace(previousName)
-                    && string.Equals(item.DependsOn.Trim(), previousName.Trim(), StringComparison.OrdinalIgnoreCase)))
-                    dependent.DependsOn = app.Name.Trim();
+                    && item.DependsOn.Contains(previousName.Trim(), StringComparer.OrdinalIgnoreCase)))
+                    dependent.DependsOn = [.. dependent.DependsOn.Select(name =>
+                        name.Equals(previousName.Trim(), StringComparison.OrdinalIgnoreCase) ? app.Name.Trim() : name)];
                 foreach (var position in Layouts.SelectMany(layout => layout.Positions).Where(position =>
                     WorkspaceEditor.Covers(position, app.AppId, previousName)))
                 { position.AppId = app.AppId; position.AppName = app.Name; }
@@ -455,6 +459,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         {
             _refreshingOperatorScopeEntries = false;
         }
+        RefreshAppChoices();
     }
 
     public bool AllowAllOperatorApps
@@ -596,12 +601,13 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     {
         if (!CanEditApps || SelectedApp is null) return;
         var deleted = SelectedApp;
-        var dependents = Apps.Where(app => app.DependsOn.Trim().Equals(deleted.Name.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+        var dependents = Apps.Where(app => app.DependsOn.Contains(deleted.Name.Trim(), StringComparer.OrdinalIgnoreCase)).ToList();
         var affectedLayouts = Layouts.Where(layout => layout.AppIds.Contains(deleted.AppId)
             || layout.Positions.Any(position => WorkspaceEditor.Covers(position, deleted.AppId, deleted.Name))).ToList();
         var details = LocalizationService.T("UI_DeleteReferences", string.Join(", ", dependents.Select(app => app.Name)), string.Join(", ", affectedLayouts.Select(layout => layout.Name)));
         if (!_mainVm.ConfirmOperation(LocalizationService.T("UI_DeleteAppConfirm", deleted.Name), details, destructive: true) || !_mainVm.CanAdminister) return;
-        foreach (var dependent in dependents) dependent.DependsOn = "";
+        foreach (var dependent in dependents)
+            dependent.DependsOn = [.. dependent.DependsOn.Where(name => !name.Equals(deleted.Name.Trim(), StringComparison.OrdinalIgnoreCase))];
         foreach (var layout in affectedLayouts)
         {
             layout.AppIds.RemoveAll(id => id == deleted.AppId);

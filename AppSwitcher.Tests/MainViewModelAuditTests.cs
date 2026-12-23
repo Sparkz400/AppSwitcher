@@ -112,6 +112,22 @@ public class MainViewModelAuditTests
     }
 
     [Fact]
+    public async Task Starting_An_App_And_A_Group_Is_Audited_With_The_User()
+    {
+        var app = new AppItem { Name = "Pump UI", Path = "pump-not-running.exe" };
+        using var harness = await CreateHarnessAsync(new ConfigRoot { Settings = new AppSettings(), Apps = [app] });
+        harness.ViewModel.CurrentAccessLevel = AccessLevel.Admin;
+
+        await harness.ViewModel.LaunchAppCommand.ExecuteAsync(app);
+        await harness.ViewModel.StartGroupCommand.ExecuteAsync(new AppGroup("operations", "Operations") { Apps = [app] });
+
+        var entries = harness.AuditLog.GetRecentEntries();
+        Assert.Equal(2, entries.Count);
+        Assert.All(entries, entry => Assert.Equal(("AppStarted", "Success", "Pump UI", @"DEMO\Operator"), (entry.Action, entry.Outcome, entry.Target, entry.ActorUser)));
+        Assert.Contains(entries, entry => entry.Details == "Group: Operations");
+    }
+
+    [Fact]
     public async Task StopGroupCommand_Writes_One_Entry_Per_Killed_App()
     {
         var appOne = new AppItem { Name = "Pump UI", Path = "pump.exe", IsRunning = true };

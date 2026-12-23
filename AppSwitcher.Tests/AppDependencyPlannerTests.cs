@@ -6,8 +6,8 @@ public class AppDependencyPlannerTests
     public void BuildReverseShutdownOrder_Stops_Dependents_Before_Dependencies()
     {
         var database = new AppItem { Name = "Database", Path = "db.exe" };
-        var api = new AppItem { Name = "Api", Path = "api.exe", DependsOn = "Database" };
-        var ui = new AppItem { Name = "Ui", Path = "ui.exe", DependsOn = "Api" };
+        var api = new AppItem { Name = "Api", Path = "api.exe", DependsOn = ["Database"] };
+        var ui = new AppItem { Name = "Ui", Path = "ui.exe", DependsOn = ["Api"] };
 
         var order = AppDependencyPlanner.BuildReverseShutdownOrder([database, api, ui]);
 
@@ -32,8 +32,8 @@ public class AppDependencyPlannerTests
     public void BuildLaunchPlan_Includes_Dependencies_Before_Requested_App()
     {
         var database = new AppItem { Name = "Database", Path = "db.exe" };
-        var api = new AppItem { Name = "Api", Path = "api.exe", DependsOn = "Database" };
-        var ui = new AppItem { Name = "Ui", Path = "ui.exe", DependsOn = "Api" };
+        var api = new AppItem { Name = "Api", Path = "api.exe", DependsOn = ["Database"] };
+        var ui = new AppItem { Name = "Ui", Path = "ui.exe", DependsOn = ["Api"] };
 
         var plan = AppDependencyPlanner.BuildLaunchPlan([ui], [database, api, ui]);
 
@@ -44,8 +44,8 @@ public class AppDependencyPlannerTests
     public void BuildLaunchPlan_Deduplicates_Shared_Dependencies()
     {
         var database = new AppItem { Name = "Database", Path = "db.exe" };
-        var api = new AppItem { Name = "Api", Path = "api.exe", DependsOn = "Database" };
-        var worker = new AppItem { Name = "Worker", Path = "worker.exe", DependsOn = "Database" };
+        var api = new AppItem { Name = "Api", Path = "api.exe", DependsOn = ["Database"] };
+        var worker = new AppItem { Name = "Worker", Path = "worker.exe", DependsOn = ["Database"] };
 
         var plan = AppDependencyPlanner.BuildLaunchPlan([api, worker], [database, api, worker]);
 

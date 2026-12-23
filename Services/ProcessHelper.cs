@@ -108,7 +108,7 @@ public partial class ProcessHelper : IWindowHandleResolver, IDisposable
         if (WebsiteConfiguration.IsLegacyWebsite(app)) throw BrowserBridgeService.Failure("ConvertRequired");
 
         if (string.IsNullOrWhiteSpace(app.Path))
-            throw new InvalidOperationException($"App '{app.Name}' has no executable path configured.");
+            throw new InvalidOperationException(LocalizationService.T("Diag_NoExePath"));
 
         using var targetProc = FindMatchingProcess(app.ProcessTarget);
         if (targetProc != null)
@@ -143,7 +143,7 @@ public partial class ProcessHelper : IWindowHandleResolver, IDisposable
                 ct);
 
             if (!available)
-                throw new InvalidOperationException($"Network path not available for '{app.Name}': {resolvedPath}");
+                throw new InvalidOperationException(LocalizationService.T("Launch_NetworkPathUnavailable", resolvedPath));
         }
 
         ct.ThrowIfCancellationRequested();

@@ -116,6 +116,10 @@ begin
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+#if ProductId == "Sparkz400.AppSwitcher"
+var
+  Autostart: String;
+#endif
 begin
 #if ProductId == "Sparkz400.AppSwitcher"
   { Only the real product owns the per-user browser setup; isolated verification installs leave it alone. }
@@ -125,6 +129,10 @@ begin
     RemoveBrowserHostRegistration('Microsoft\Edge');
     RemoveBrowserHostRegistration('Mozilla');
     DelTree(ExpandConstant('{localappdata}\Programs\AppSwitcherBrowserSetup'), True, True, True);
+    { The sign-in entry is created by AppSwitcher itself; keep one that belongs to another copy. }
+    if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'AppSwitcher', Autostart) and
+       (CompareText(Autostart, '"' + ExpandConstant('{app}\app\AppSwitcher.exe') + '"') = 0) then
+      RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'AppSwitcher');
   end;
 #endif
 end;

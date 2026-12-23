@@ -44,7 +44,7 @@ public class ConfigValidationService
         var apps = config.Apps ?? [];
         var groups = config.Groups ?? [];
         var layouts = config.Layouts ?? [];
-        if (config.Version > 12) result.AddError("Version", LocalizationService.T("Diag_UnsupportedValue", "Version"));
+        if (config.Version > 13) result.AddError("Version", LocalizationService.T("Diag_UnsupportedValue", "Version"));
 
         AddDuplicateAppNameIssues(apps, result);
         foreach (var duplicate in apps.GroupBy(a => a.AppId, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
@@ -114,6 +114,9 @@ public class ConfigValidationService
             ValidateTimeFormat(app.ScheduleTime, nameof(AppItem.ScheduleTime), appName, result);
             ValidateTimeFormat(app.ScheduleRestartTime, nameof(AppItem.ScheduleRestartTime), appName, result);
             ValidateTimeFormat(app.ScheduleShutdownTime, nameof(AppItem.ScheduleShutdownTime), appName, result);
+            if ((app.ScheduleDays & ~ScheduleDays.All) != 0 || (app.ScheduleDays == ScheduleDays.None
+                && new[] { app.ScheduleTime, app.ScheduleRestartTime, app.ScheduleShutdownTime }.Any(time => !string.IsNullOrWhiteSpace(time))))
+                result.AddError(appName, LocalizationService.T("Diag_NoScheduleDays"));
             if (!Enum.IsDefined(app.Readiness) || app.ReadinessTimeoutSeconds is < 1 or > 600
                 || (app.Readiness == ReadinessMode.Window && app.IsWebsite)
                 || (app.Readiness == ReadinessMode.Http && !AppReadinessService.IsValidHealthUrl(app.HealthCheckUrl)))
@@ -136,9 +139,8 @@ public class ConfigValidationService
                     LocalizationService.T("Diag_InvalidWindowPlacementMode", app.PlacementMode));
             }
 
-            if (!string.IsNullOrWhiteSpace(app.DependsOn))
+            foreach (var dependencyName in app.DependsOn.Select(name => name.Trim()))
             {
-                var dependencyName = app.DependsOn.Trim();
                 var normalizedName = app.Name?.Trim() ?? string.Empty;
 
                 if (!string.IsNullOrEmpty(normalizedName)
@@ -373,12 +375,9 @@ public class ConfigValidationService
             visited[appName] = VisitState.Visiting;
             stack.Push(appName);
 
-            if (appsByName.TryGetValue(appName, out var app)
-                && !string.IsNullOrWhiteSpace(app.DependsOn)
-                && appsByName.ContainsKey(app.DependsOn.Trim()))
-            {
-                Visit(app.DependsOn.Trim());
-            }
+            if (appsByName.TryGetValue(appName, out var app))
+                foreach (var dependencyName in app.DependsOn.Select(name => name.Trim()).Where(appsByName.ContainsKey))
+                    Visit(dependencyName);
 
             stack.Pop();
             visited[appName] = VisitState.Visited;

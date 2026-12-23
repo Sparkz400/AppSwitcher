@@ -248,6 +248,8 @@ public class WatchdogService : IDisposable
         catch (OperationCanceledException)
         {
             _logger.LogDebug("Watchdog restart cancelled for {Name}", app.Name);
+            // A pause that interrupts the restart only postpones it.
+            if (_maintenance?.IsPaused == true) _pausedStops[key] = true;
         }
         catch (Exception ex)
         {
@@ -257,6 +259,9 @@ public class WatchdogService : IDisposable
                 : LocalizationService.T("Msg_LaunchFailed", app.Name, ex.Message), NotificationType.Error);
 
             _logger.LogError(ex, "Failed to restart {Name}", app.Name);
+            // A start that failed (network path away, hook error) uses up one attempt; the next check retries after the backoff.
+            if (ex is not AppStoppedBeforeReadyException)
+                lock (pending) pending.LaunchedAt = _timeProvider.GetTimestamp();
         }
     }
 

@@ -182,10 +182,9 @@
     <!-- Settings: Schedule / Dependencies / Monitor -->
     <sys:String x:Key="Settings_Schedule">Zeitplan</sys:String>
     <sys:String x:Key="Settings_ScheduleTime">Starten</sys:String>
-    <sys:String x:Key="Settings_ScheduleHint">Täglich · HH:mm · leer = aus</sys:String>
-    <sys:String x:Key="Settings_Dependencies">Abhängigkeiten</sys:String>
-    <sys:String x:Key="Settings_DependsOn">Abhängig von App:</sys:String>
-    <sys:String x:Key="Settings_DependsOnHint">Diese Anwendung zuerst starten.</sys:String>
+    <sys:String x:Key="Settings_ScheduleHint">HH:mm · leer = aus</sys:String>
+    <sys:String x:Key="Settings_DependsOn">Diese Anwendungen zuerst starten</sys:String>
+    <sys:String x:Key="Settings_DependsOnHint">AppSwitcher startet die angehakten Anwendungen vor dieser.</sys:String>
     <sys:String x:Key="Settings_LaunchDelay">Startverzögerung (ms):</sys:String>
     <sys:String x:Key="Settings_LaunchDelayHint">Nach dem Start der benötigten Anwendung.</sys:String>
     <sys:String x:Key="Settings_Monitor">Monitor</sys:String>
@@ -283,7 +282,7 @@
     <!-- Confirmation -->
     <sys:String x:Key="Settings_RequireConfirmation">Manuelles Beenden bestätigen</sys:String>
     <sys:String x:Key="Msg_ConfirmKillApp">Möchten Sie "{0}" wirklich beenden?</sys:String>
-    <sys:String x:Key="Msg_ConfirmKillWarning">Die App wird sofort beendet. Nicht gespeicherte Daten können verloren gehen.</sys:String>
+    <sys:String x:Key="Msg_ConfirmKillWarning">Die App wird zuerst zum Schließen aufgefordert. Bleibt sie offen, können Sie sie sofort beenden.</sys:String>
 
     <!-- Favorites -->
     <sys:String x:Key="Settings_PinToTop">Im Menü oben anheften (Favorit)</sys:String>
@@ -457,7 +456,7 @@
     <sys:String x:Key="UI_DeleteAppConfirm">„{0}“ aus der Konfiguration entfernen? Die Anwendungsdatei bleibt auf dem Datenträger.</sys:String>
     <sys:String x:Key="UI_ConfirmAcknowledge">Automatische Wiederherstellung für „{0}“ fortsetzen? Prüfen Sie zuerst die gemeldete Störung.</sys:String>
     <sys:String x:Key="UI_ConfirmStartGroup">Anwendungen in „{0}“ starten?</sys:String>
-    <sys:String x:Key="UI_ConfirmStopGroup">Anwendungen in „{0}“ beenden? Ungespeicherte Anwendungsdaten können verloren gehen.</sys:String>
+    <sys:String x:Key="UI_ConfirmStopGroup">Anwendungen in „{0}“ schließen? Anwendungen, die offen bleiben, können danach sofort beendet werden.</sys:String>
     <sys:String x:Key="UI_Confirm">Fortfahren</sys:String>
     <sys:String x:Key="UI_Delete">Entfernen</sys:String>
     <sys:String x:Key="UI_EmptyHistory">Noch keine Protokolleinträge.</sys:String>
@@ -558,7 +557,7 @@
     <sys:String x:Key="Browser_CheckTimeout">Der Browser hat nicht rechtzeitig geantwortet. Prüfen Sie, ob das gekoppelte Profil und die Erweiterung laufen.</sys:String>
     <sys:String x:Key="Browser_CheckedAt">Geprüft {0}</sys:String>
 <sys:String x:Key="UI_Details">Details</sys:String>
-    <sys:String x:Key="UI_DailySchedules">Tägliche Zeitpläne</sys:String>
+    <sys:String x:Key="UI_DailySchedules">Zeitpläne</sys:String>
     <sys:String x:Key="UI_StartupOrder">Startreihenfolge &amp; Bereitschaft</sys:String>
     <sys:String x:Key="UI_HealthChecks">Erreichbarkeit &amp; Speicherwarnung</sys:String>
     <sys:String x:Key="UI_ConnectionOptions">Verbindung anpassen</sys:String>
@@ -687,4 +686,23 @@
 <sys:String x:Key="UI_FieldValueInvalid">Gültigen Wert eingeben.</sys:String>
 <sys:String x:Key="UI_DeleteGroupConfirm">Gruppe {0} entfernen?</sys:String>
 <sys:String x:Key="UI_DeleteGroupReferences">Diese Apps werden ohne Gruppe geführt: {0}. Gruppe aus diesen Arbeitsbereichen entfernen: {1}.</sys:String>
+<sys:String x:Key="Settings_ScheduleDays">Tage</sys:String>
+<sys:String x:Key="Settings_CatchUp">Verpassten Start nachholen</sys:String>
+<sys:String x:Key="Settings_CatchUpHint">War AppSwitcher oder der PC zur Startzeit aus, startet die Anwendung später am selben Tag, außer ihre Beenden-Zeit ist schon vorbei.</sys:String>
+<sys:String x:Key="Diag_NoScheduleDays">Mindestens einen Tag für den Zeitplan auswählen</sys:String>
+<sys:String x:Key="Settings_StartWithWindows">AppSwitcher bei der Windows-Anmeldung starten (gilt sofort)</sys:String>
+<sys:String x:Key="Settings_CheckForUpdates">Auf neue Versionen hinweisen (fragt einmal täglich bei GitHub nach)</sys:String>
+<sys:String x:Key="Update_Available">AppSwitcher {0} ist verfügbar: github.com/Sparkz400/AppSwitcher/releases</sys:String>
+<sys:String x:Key="Msg_StillOpen">Noch geöffnet: {0}</sys:String>
+<sys:String x:Key="Msg_StillOpenDetails">Die Anwendung wartet möglicherweise auf eine Antwort, zum Beispiel ob gespeichert werden soll. Wenn Sie sie jetzt beenden, gehen nicht gespeicherte Daten verloren.</sys:String>
+<sys:String x:Key="Main_KillNow">Sofort beenden</sys:String>
+<sys:String x:Key="Launch_OutsideScope">„{0}“ ist für Bediener nicht freigegeben.</sys:String>
+<sys:String x:Key="Launch_DependencyNotRunning">Die benötigte Anwendung „{0}“ läuft nicht.</sys:String>
+<sys:String x:Key="Launch_NetworkPathUnavailable">Netzwerkpfad nicht erreichbar: {0}</sys:String>
+<sys:String x:Key="AuditEvent_AppStarted">Anwendung gestartet</sys:String>
+<sys:String x:Key="AuditEvent_WatchdogAcknowledged">Watchdog-Stopp quittiert</sys:String>
+<sys:String x:Key="AuditEvent_ScheduledLaunch">Geplanter Start</sys:String>
+<sys:String x:Key="AuditEvent_ScheduledRestart">Geplanter Neustart</sys:String>
+<sys:String x:Key="AuditEvent_ScheduledShutdown">Geplantes Beenden</sys:String>
+<sys:String x:Key="AuditEvent_AutostartChanged">Start mit Windows geändert</sys:String>
 </ResourceDictionary>

@@ -100,6 +100,9 @@
 
                             </StackPanel>
                         </Border>
+                        <CheckBox IsEnabled="{Binding DataContext.CanEditApps, RelativeSource={RelativeSource AncestorType=Window}}" IsChecked="{Binding StartWithWindows}" Content="{DynamicResource Settings_StartWithWindows}" Margin="0,0,0,8" />
+                        <CheckBox IsEnabled="{Binding DataContext.CanEditApps, RelativeSource={RelativeSource AncestorType=Window}}" IsChecked="{Binding Settings.CheckForUpdates}" Content="{DynamicResource Settings_CheckForUpdates}" Margin="0,0,0,8" />
+                        <TextBlock Text="{Binding Runtime.UpdateNotice}" TextWrapping="Wrap" Margin="0,0,0,12" Visibility="{Binding Runtime.UpdateNotice, Converter={StaticResource StringNotEmptyToVis}}" />
                         <CheckBox IsChecked="{Binding Settings.GlobalShortcutEnabled}" Content="{DynamicResource Shortcut_Enable}" Margin="0,0,0,8" />
                         <TextBlock Text="{Binding Runtime.ShortcutStatus}" TextWrapping="Wrap" Foreground="{DynamicResource WarningFg}" Margin="0,0,0,12" Visibility="{Binding Runtime.ShortcutStatus, Converter={StaticResource StringNotEmptyToVis}}" />
                         <Expander Header="{DynamicResource Settings_MenuDimensions}" Margin="0,0,0,12"><StackPanel Margin="0,8,0,0">

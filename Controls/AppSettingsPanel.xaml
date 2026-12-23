@@ -136,20 +136,36 @@
                                 <Label Content="{DynamicResource Settings_ScheduleShutdownTime}" VerticalAlignment="Center" />
                                 <TextBox IsEnabled="{Binding DataContext.CanEditApps, RelativeSource={RelativeSource AncestorType=Window}}" Grid.Column="1" Text="{Binding SelectedApp.ScheduleShutdownTime, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True, NotifyOnValidationError=True}" Width="100" HorizontalAlignment="Stretch" AutomationProperties.Name="{DynamicResource Settings_ScheduleShutdownTime}" />
                             </Grid>
+                            <Label Content="{DynamicResource Settings_ScheduleDays}" />
+                            <ItemsControl ItemsSource="{Binding ScheduleDayChoices}" Focusable="False" AutomationProperties.Name="{DynamicResource Settings_ScheduleDays}" Margin="0,5,0,5">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <CheckBox IsEnabled="{Binding DataContext.CanEditApps, RelativeSource={RelativeSource AncestorType=Window}}" IsChecked="{Binding IsSelected}" Margin="0,0,16,6" AutomationProperties.Name="{Binding Label}">
+                                            <TextBlock Text="{Binding Label}" Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap" />
+                                        </CheckBox>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <CheckBox IsEnabled="{Binding DataContext.CanEditApps, RelativeSource={RelativeSource AncestorType=Window}}" IsChecked="{Binding SelectedApp.CatchUpMissedLaunch}" Margin="0,5">
+                                <TextBlock Text="{DynamicResource Settings_CatchUp}" Foreground="{DynamicResource TextPrimary}" FontSize="14" TextWrapping="Wrap" />
+                            </CheckBox>
+                            <TextBlock Text="{DynamicResource Settings_CatchUpHint}" FontSize="12" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" />
                             </StackPanel></Expander><Expander Header="{DynamicResource UI_StartupOrder}" Margin="0,8,0,4" IsExpanded="{Binding StartupOptionsExpanded}"><StackPanel Margin="0,8,0,8"><Label Content="{DynamicResource Readiness_Title}" />
                             <ComboBox ItemsSource="{Binding ReadinessChoices}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedApp.Readiness}" AutomationProperties.Name="{DynamicResource Readiness_Title}" />
                             <Label Content="{DynamicResource Readiness_Seconds}" />
                             <TextBox Text="{Binding SelectedApp.ReadinessTimeoutSeconds, ValidatesOnExceptions=True, NotifyOnValidationError=True}" AutomationProperties.Name="{DynamicResource Readiness_Seconds}" />
                             <TextBlock Text="{DynamicResource Readiness_Hint}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" Margin="0,6,0,14" />
-                            <Label Content="{DynamicResource Settings_Dependencies}" FontWeight="SemiBold" />
-                            <Grid Margin="0,5,0,5">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="160" />
-                                    <ColumnDefinition />
-                                </Grid.ColumnDefinitions>
-                                <Label Content="{DynamicResource Settings_DependsOn}" VerticalAlignment="Center" />
-                                <ComboBox IsEnabled="{Binding DataContext.CanEditApps, RelativeSource={RelativeSource AncestorType=Window}}" Grid.Column="1" IsEditable="True" Text="{Binding SelectedApp.DependsOn, UpdateSourceTrigger=PropertyChanged}" ItemsSource="{Binding Apps}" DisplayMemberPath="Name" Style="{DynamicResource ModernComboBox}" MaxWidth="200" HorizontalAlignment="Left" AutomationProperties.Name="{DynamicResource Settings_DependsOn}" />
-                            </Grid>
+                            <Label Content="{DynamicResource Settings_DependsOn}" />
+                            <ItemsControl ItemsSource="{Binding DependencyChoices}" Focusable="False" AutomationProperties.Name="{DynamicResource Settings_DependsOn}" Margin="0,5,0,5">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <CheckBox IsEnabled="{Binding DataContext.CanEditApps, RelativeSource={RelativeSource AncestorType=Window}}" IsChecked="{Binding IsSelected}" Margin="0,0,16,6" AutomationProperties.Name="{Binding Label}">
+                                            <TextBlock Text="{Binding Label}" Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap" />
+                                        </CheckBox>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                             <TextBlock Text="{DynamicResource Settings_DependsOnHint}" FontSize="12" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,10" TextWrapping="Wrap" />
                             <Grid Margin="0,5,0,5">
                                 <Grid.ColumnDefinitions>
