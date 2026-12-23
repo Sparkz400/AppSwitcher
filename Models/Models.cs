@@ -507,7 +507,8 @@ public class GroupListJsonConverter : JsonConverter<List<GroupDefinition>>
 
 public class ConfigRoot
 {
-    public int Version { get; set; } = 12;
+    public const int CurrentVersion = 13;
+    public int Version { get; set; } = CurrentVersion;
     public AppSettings Settings { get; set; } = new();
 
     [JsonConverter(typeof(GroupListJsonConverter))]

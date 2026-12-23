@@ -44,7 +44,7 @@ public class ConfigValidationService
         var apps = config.Apps ?? [];
         var groups = config.Groups ?? [];
         var layouts = config.Layouts ?? [];
-        if (config.Version > 13) result.AddError("Version", LocalizationService.T("Diag_UnsupportedValue", "Version"));
+        if (config.Version > ConfigRoot.CurrentVersion) result.AddError("Version", LocalizationService.T("Diag_UnsupportedValue", "Version"));
 
         AddDuplicateAppNameIssues(apps, result);
         foreach (var duplicate in apps.GroupBy(a => a.AppId, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))

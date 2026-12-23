@@ -10,7 +10,7 @@ public class ConfigService : IDisposable
 {
     private const string ConfigFileName = "app_config.json";
     private const string BundledDefaultConfigResourceName = "AppSwitcher.DefaultConfig.app_config.json";
-    private const int CurrentVersion = 13;
+    private const int CurrentVersion = ConfigRoot.CurrentVersion;
     private bool _migrationNeedsSave;
     private static readonly byte[] MagicHeader = [0x41, 0x53, 0x43, 0x45]; // "ASCE"
     private const int WatcherDebounceMilliseconds = 500;
