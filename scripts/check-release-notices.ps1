@@ -4,12 +4,13 @@ param([Parameter(Mandatory)][string]$PackagePath)
 $ErrorActionPreference = 'Stop'
 $repoPath = Split-Path -Parent $PSScriptRoot
 $reviewed = @(Get-Content -LiteralPath (Join-Path $repoPath 'third-party/dependencies.json') -Raw | ConvertFrom-Json)
+# Only the runtime packs carry a wildcard: the SDK picks their servicing patch, and a patch does not change their license.
 $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 foreach ($manifest in @('app/AppSwitcher.deps.json', 'host/AppSwitcher.BrowserHost.deps.json')) {
     $deps = Get-Content -LiteralPath (Join-Path $PackagePath $manifest) -Raw | ConvertFrom-Json
     foreach ($entry in $deps.libraries.PSObject.Properties) {
         if ($entry.Value.type -eq 'project') { continue }
-        $matches = @($reviewed | Where-Object { "$($_.name)/$($_.version)" -eq $entry.Name })
+        $matches = @($reviewed | Where-Object { $entry.Name -like "$($_.name)/$($_.version)" })
         if ($matches.Count -ne 1) { throw "Unreviewed or ambiguous release dependency: $($entry.Name). Update the inventory and retained notices after review." }
         $seen.Add($entry.Name) | Out-Null
     }

@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Make workspace repair practical: Settings → Layouts shows each workspace's apps and groups, flags missing (renamed or deleted) members, and lets you replace, remove or add individual members without recapturing. Deleting or replacing a layout now states what it contains. Configuration remains schema 12.
-- Browser extension 1.2.0 (the Firefox file must be signed by Mozilla before release):
+- Browser extension 1.2.0 (the bundled Firefox file is signed by Mozilla):
   - Closing the marker tab first is handled, and child tabs opened into the managed group resolve to the website.
   - Reconnect attempts back off up to 60 seconds while AppSwitcher is closed.
   - A close the page refuses ("Leave site?" answered with Stay) keeps the website usable instead of failing every later open with Recovering.
