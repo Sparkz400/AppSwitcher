@@ -5,7 +5,7 @@ New-Item -ItemType Directory -Path "$root/app", "$root/host" -Force | Out-Null
 try {
     $libraries = [ordered]@{}
     foreach ($item in (Get-Content "$PSScriptRoot/../third-party/dependencies.json" -Raw | ConvertFrom-Json)) {
-        $libraries["$($item.name)/$($item.version)"] = @{type='package'}
+        $libraries["$($item.name)/$($item.version -replace '\*$', '99')"] = @{type='package'}
     }
     @{libraries=$libraries} | ConvertTo-Json -Depth 4 | Set-Content "$root/app/AppSwitcher.deps.json"
     @{libraries=@{ 'AppSwitcher.BrowserHost/1.2.0-beta.1'=@{type='project'} }} | ConvertTo-Json -Depth 4 | Set-Content "$root/host/AppSwitcher.BrowserHost.deps.json"
@@ -16,7 +16,14 @@ try {
     try { & "$PSScriptRoot/check-release-notices.ps1" -PackagePath $root } catch { $rejected = $_.Exception.Message -like 'Unreviewed or ambiguous*' }
     if (-not $rejected) { throw 'An unreviewed dependency was not rejected.' }
     $libraries.Remove('Unreviewed.Dependency/1.0.0')
-    $libraries.Remove(@($libraries.Keys)[0])
+    $runtime = @($libraries.Keys | Where-Object { $_ -like 'runtimepack.*' })[0]
+    $libraries.Remove($runtime)
+    $libraries[$runtime -replace '/10\.0\.', '/11.0.'] = @{type='package'}
+    @{libraries=$libraries} | ConvertTo-Json -Depth 4 | Set-Content "$root/app/AppSwitcher.deps.json"
+    $rejected = $false
+    try { & "$PSScriptRoot/check-release-notices.ps1" -PackagePath $root } catch { $rejected = $_.Exception.Message -like 'Unreviewed or ambiguous*' }
+    if (-not $rejected) { throw 'A new runtime feature version was not rejected.' }
+    $libraries.Remove(($runtime -replace '/10\.0\.', '/11.0.'))
     @{libraries=$libraries} | ConvertTo-Json -Depth 4 | Set-Content "$root/app/AppSwitcher.deps.json"
     $rejected = $false
     try { & "$PSScriptRoot/check-release-notices.ps1" -PackagePath $root } catch { $rejected = $_.Exception.Message -like 'The notice inventory*' }
