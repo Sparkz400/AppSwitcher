@@ -3,7 +3,8 @@
 param(
     [Parameter(Mandatory)][string]$ReleasePath,
     [Parameter(Mandatory)][string]$Version,
-    [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{40}$')][string]$Commit
+    [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{40}$')][string]$Commit,
+    [Parameter(Mandatory)][ValidatePattern('^10\.0\.\d+$')][string]$RuntimeVersion
 )
 $ErrorActionPreference = 'Stop'
 $repoPath = Split-Path -Parent $PSScriptRoot
@@ -22,13 +23,14 @@ foreach ($component in $components) {
         filesAnalyzed=$false; licenseConcluded='MIT'; licenseDeclared='MIT'; copyrightText='Copyright (c) 2026 Nico Schürmann and AppSwitcher contributors'; sourceInfo="Source commit: $Commit"})
 }
 foreach ($dependency in $reviewed) {
+    if ($dependency.version -eq '10.0.*') { $dependency.version = $RuntimeVersion }
     $nugetName = $dependency.name -replace '^runtimepack\.', ''
     $id = 'SPDXRef-' + $dependency.name
     $packages.Add(@{SPDXID=$id; name=$dependency.name; versionInfo=$dependency.version; filesAnalyzed=$false;
         downloadLocation="https://www.nuget.org/api/v2/package/$nugetName/$($dependency.version)";
         licenseConcluded=$dependency.license; licenseDeclared=$dependency.license;
         copyrightText=($dependency.copyright ? $dependency.copyright : 'NOASSERTION');
-        sourceInfo="$($dependency.source)/tree/$($dependency.commit)";
+        sourceInfo=($dependency.commit ? "$($dependency.source)/tree/$($dependency.commit)" : $dependency.source);
         externalRefs=@(@{referenceCategory='PACKAGE-MANAGER'; referenceType='purl'; referenceLocator="pkg:nuget/$nugetName@$($dependency.version)"})})
 }
 # Keep the installer engine inventory tied to the version used by the existing builder.
